@@ -2,7 +2,7 @@
 """Discover explicitly opted-in public apps and verify actual signed APKs."""
 import argparse, base64, hashlib, json, pathlib, re, subprocess, tempfile, time
 import urllib.error, urllib.parse
-from verify_catalogue import ROOT, MAX, HOSTS, HEX, PART, request, parse_apk
+from verify_catalogue import ROOT, MAX, HOSTS, HEX, PART, request, parse_apk, verify
 
 OWNER="sargteapot"
 API="https://api.github.com"
@@ -67,23 +67,26 @@ def verified_release(repo,app,pin,r,asset,tools,folder):
     finally:
         file.unlink(missing_ok=True)
 
-def scan(repo,app,pin,tools,folder):
+def scan(repo,app,pin,tools,folder,baseline=None):
     releases=api(f"/repos/{OWNER}/{repo}/releases?per_page=12")
     verified={}
+    if baseline and "tag" in baseline:
+        exact=verify(baseline,app,OWNER,tools,folder)
+        verified[exact["versionCode"]]=exact
     for r in releases:
         if r.get("draft") or (app["status"]=="public" and r.get("prerelease")):continue
         choices=[a for a in r.get("assets",[]) if a.get("name","").endswith(".apk") and not re.search("debug|unsigned|unaligned",a["name"],re.I)]
-        if len(choices)!=1:continue
-        try:
-            result=verified_release(repo,app,pin,r,choices[0],tools,folder)
-        except (ValueError,subprocess.CalledProcessError,urllib.error.HTTPError) as e:
-            print("Rejected candidate",repo,r.get("tag_name"),type(e).__name__,flush=True);continue
-        if result:
-            code=result["versionCode"]
-            if code in verified and verified[code]["sha256"]!=result["sha256"]:raise ValueError("conflicting signed APK version")
-            verified[code]=result
-            if len(verified)>=3:break
-    return sorted(verified.values(),key=lambda r:r["versionCode"],reverse=True)
+        if len(choices)>8:raise ValueError("too many candidate APKs")
+        for asset in choices:
+            try:
+                result=verified_release(repo,app,pin,r,asset,tools,folder)
+            except (ValueError,subprocess.CalledProcessError,urllib.error.HTTPError) as e:
+                print("Rejected candidate",repo,r.get("tag_name"),asset.get("name"),type(e).__name__,flush=True);continue
+            if result:
+                code=result["versionCode"]
+                if code in verified and verified[code]["sha256"]!=result["sha256"]:raise ValueError("conflicting signed APK version")
+                verified[code]=result
+    return sorted(verified.values(),key=lambda r:r["versionCode"],reverse=True)[:3]
 
 def public_repos():
     found=[]
@@ -106,7 +109,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         folder=pathlib.Path(tmp)
         for id,row in existing.items():
-            app=apps[id];result=scan(row["repo"],app,row["certificateSha256"],args.build_tools,folder)
+            app=apps[id];result=scan(row["repo"],app,row["certificateSha256"],args.build_tools,folder,row)
             if not result or result[0]["versionCode"]<row["versionCode"]:raise ValueError("Known app lacks its verified baseline: "+id)
             app["releases"]=result;print("Verified existing",id,result[0]["versionName"],flush=True)
         known={r["repo"].lower() for r in existing.values()}

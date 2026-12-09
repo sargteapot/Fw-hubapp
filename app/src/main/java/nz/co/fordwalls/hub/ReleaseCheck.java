@@ -16,7 +16,8 @@ final class ReleaseCheck {
     }
     static JSONObject check(JSONObject app,JSONObject pinned,JSONObject previous) throws Exception {
         String repo=Catalogue.releaseRepo(pinned),prefix=prefix(pinned);
-        if(prefix==null)return null;
+        boolean speedometer="Fw-Speedometer".equals(repo)&&"nz.co.fordwalls.speedometer".equals(app.optString("packageName"));
+        if(prefix==null&&!speedometer)return null;
         String base="https://github.com/sargteapot/"+repo+"/releases/download/";
         JSONArray list=new JSONArray(new String(SelfUpdate.get("https://api.github.com/repos/sargteapot/"+repo+"/releases?per_page=12",true,1024*1024),StandardCharsets.UTF_8));
         long minimum=Math.max(pinned.getLong("versionCode"),previous==null?0:previous.getLong("versionCode"));
@@ -27,7 +28,7 @@ final class ReleaseCheck {
             JSONArray assets=release.optJSONArray("assets");if(assets==null)continue;
             for(int j=0;j<assets.length();j++){
                 JSONObject asset=assets.getJSONObject(j);String name=asset.optString("name");
-                Matcher match=Pattern.compile(Pattern.quote(prefix)+"([1-9][0-9]{0,8})\\.apk").matcher(name);
+                Matcher match=Pattern.compile(speedometer?Pattern.quote("FW-Speedometer-"+tag+"-code")+"([1-9][0-9]{0,8})\\.apk":Pattern.quote(prefix)+"([1-9][0-9]{0,8})\\.apk").matcher(name);
                 if(!match.matches()||!"uploaded".equals(asset.optString("state")))continue;
                 long code=Long.parseLong(match.group(1)),size=asset.optLong("size");String url=base+tag+"/"+name;
                 if(code<minimum||size<=0||size>250L*1024*1024||!url.equals(asset.optString("browser_download_url")))continue;

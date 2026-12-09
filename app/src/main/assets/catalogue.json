@@ -63,7 +63,7 @@
       "packageName": "nz.co.fordwalls.launcher",
       "status": "experimental",
       "description": "Android home screen replacement with swipe navigation, app drawer, folders, dock and widgets. Keep your existing launcher as a fallback.",
-      "iconUrl": "https://raw.githubusercontent.com/sargteapot/Fw-Launcher/5e513838fdba617fb8e80aa407121fa3ac235a26/art/launcher.svg",
+      "iconUrl": "https://apps.fordwalls.co.nz/assets/launcher.webp",
       "releases": []
     },
     {
