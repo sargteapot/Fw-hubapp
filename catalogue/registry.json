@@ -45,6 +45,15 @@
       "versionCode": 3,
       "versionName": "0.3.0-alpha",
       "certificateSha256": "57c6f941941c86d88f73b8b01633e8f57be2cf8c1c2a648c88faebed2fb0437c"
+    },
+    {
+      "id": "speedometer",
+      "repo": "Fw-Speedometer",
+      "tag": "v0.10-alpha",
+      "asset": "FW-Speedometer-v0.10-alpha-code10.apk",
+      "versionCode": 10,
+      "versionName": "0.10-alpha",
+      "certificateSha256": "71d5041f630e4caef19207dee791bc7ea13059e1a9a548e862b3ad80298f8b9c"
     }
   ]
 }
