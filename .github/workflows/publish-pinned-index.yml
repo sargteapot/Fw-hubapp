@@ -1,0 +1,63 @@
+name: Publish checked releases for pinned Hub apps
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '37 * * * *'
+  push:
+    branches: [main]
+    paths: ['catalogue/registry.json','catalogue/index-request.txt','.github/workflows/publish-pinned-index.yml']
+permissions:
+  contents: read
+concurrency:
+  group: catalogue-pinned-index
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools build-tools;35.0.0'
+      - run: python3 tools/test_catalogue.py && python3 tools/test_discovery.py
+      - env:
+          FW_CATALOGUE_API_TOKEN: ${{ github.token }}
+        run: python3 tools/discover_catalogue.py --build-tools "$ANDROID_HOME/build-tools/35.0.0" --output staging/catalogue.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: checked-index
+          path: staging/catalogue.json
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: checked-index
+          path: staging
+      - name: Publish checked advisory index
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git ls-remote --exit-code --heads origin catalogue-verified >/dev/null; then
+            git fetch origin refs/heads/catalogue-verified:refs/remotes/origin/catalogue-verified
+            git worktree add -b index-publication "$RUNNER_TEMP/index" origin/catalogue-verified
+          else
+            git worktree add --detach "$RUNNER_TEMP/index" HEAD
+            git -C "$RUNNER_TEMP/index" switch --orphan index-publication
+          fi
+          cp staging/catalogue.json "$RUNNER_TEMP/index/catalogue.json"
+          git -C "$RUNNER_TEMP/index" config user.name 'github-actions[bot]'
+          git -C "$RUNNER_TEMP/index" config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git -C "$RUNNER_TEMP/index" add catalogue.json
+          git -C "$RUNNER_TEMP/index" commit -m 'Publish verified release metadata'
+          git -C "$RUNNER_TEMP/index" push origin HEAD:refs/heads/catalogue-verified

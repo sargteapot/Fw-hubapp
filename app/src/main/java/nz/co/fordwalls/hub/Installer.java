@@ -30,9 +30,9 @@ final class Installer {
             URL u=new URL(release.getString("apkUrl"));if(!Trust.secureHost(u.toString(),"github.com","apps.fordwalls.co.nz"))throw new SecurityException("Download origin rejected");
             boolean received=false;for(int hop=0;hop<5;hop++){
                 if(!Trust.secureHost(u.toString(),"github.com","release-assets.githubusercontent.com","objects.githubusercontent.com","apps.fordwalls.co.nz"))throw new SecurityException("Redirect rejected");
-                HttpsURLConnection conn=(HttpsURLConnection)u.openConnection();conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(15000);conn.setReadTimeout(20000);
+                HttpsURLConnection conn=(HttpsURLConnection)u.openConnection();conn.setInstanceFollowRedirects(false);conn.setUseCaches(false);conn.setRequestProperty("User-Agent","FW-Hub");conn.setConnectTimeout(20000);conn.setReadTimeout(45000);
                 try{int statusCode=conn.getResponseCode();if(statusCode==301||statusCode==302||statusCode==303||statusCode==307||statusCode==308){String location=conn.getHeaderField("Location");if(location==null)throw new IOException("Invalid redirect");u=new URL(u,location);continue;}
-                    if(statusCode!=200)throw new IOException("Download unavailable");long count=0;try(InputStream in=conn.getInputStream();OutputStream out=new FileOutputStream(file)){byte[] b=new byte[65536];int n;while((n=in.read(b))!=-1){count+=n;if(count>size)throw new IOException("APK exceeds expected size");out.write(b,0,n);}}if(count!=size)throw new IOException("Incomplete APK");received=true;break;
+                    if(statusCode!=200)throw new IOException("Download unavailable (HTTP "+statusCode+")");long count=0;try(InputStream in=conn.getInputStream();OutputStream out=new FileOutputStream(file)){byte[] b=new byte[65536];int n;while((n=in.read(b))!=-1){count+=n;if(count>size)throw new IOException("APK exceeds expected size");out.write(b,0,n);}}if(count!=size)throw new IOException("Incomplete APK");received=true;break;
                 }finally{conn.disconnect();}
             }
             if(!received||!hash.equals(Trust.sha256(file)))throw new SecurityException("APK checksum mismatch");

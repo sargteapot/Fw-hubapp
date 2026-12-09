@@ -12,14 +12,16 @@ import java.net.URL;
 final class Catalogue {
     // Production enablement requires an owner-approved public key and deployed signed endpoint.
     static final String URL = "https://raw.githubusercontent.com/sargteapot/Fw-hubapp/catalogue-live/catalogue-signed.json";
+    static final String PINNED_URL="https://raw.githubusercontent.com/sargteapot/Fw-hubapp/catalogue-verified/catalogue.json";
     static final String PUBLIC_KEY = BuildConfig.CATALOGUE_PUBLIC_KEY;
     static final int MAX = 1024*1024;
     final Context context;
-    final AtomicFile cache;
+    final AtomicFile cache,pinnedCache;
+    JSONObject baseline; boolean pinnedFeed=false;
     volatile JSONObject data;
     volatile boolean trusted=false, bundled=false;
     Catalogue(Context c) throws Exception {
-        context=c; cache=new AtomicFile(new File(c.getFilesDir(),"catalogue-signed.json"));
+        context=c; cache=new AtomicFile(new File(c.getFilesDir(),"catalogue-signed.json")); pinnedCache=new AtomicFile(new File(c.getFilesDir(),"catalogue-pinned.json"));
         try(InputStream in=c.getAssets().open("catalogue.json")) {data=new JSONObject(new String(read(in,MAX),StandardCharsets.UTF_8)); validate(data);}
         // Permanent APK signing authenticates this release-only CI-verified bootstrap.
         if(BuildConfig.VERIFIED_BOOTSTRAP &&
@@ -29,10 +31,11 @@ final class Catalogue {
                 validate(verified);
                 if(verified.getLong("sequence")<=0 || verified.getLong("expiresAt")<=verified.getLong("sequence"))
                     throw new SecurityException("Invalid packaged catalogue");
-                data=verified; trusted=true; bundled=true;
+                data=verified; baseline=verified; trusted=true; bundled=true;
             }
         }
         if(!PUBLIC_KEY.isEmpty()) try { accept(cache.readFully(),false); } catch(Exception ignored){}
+        else if(baseline!=null)try{acceptPinned(pinnedCache.readFully(),false);}catch(Exception ignored){}
     }
     static byte[] read(InputStream in,int max) throws IOException {
         ByteArrayOutputStream out=new ByteArrayOutputStream(); byte[] b=new byte[8192]; int n;
@@ -63,11 +66,57 @@ final class Catalogue {
         if(persist){FileOutputStream out=cache.startWrite();try{out.write(bytes);cache.finishWrite(out);}catch(Exception e){cache.failWrite(out);throw e;}}
         data=next;trusted=true;bundled=false;
     }
+    // The unsigned HTTPS index is only advisory for identities already authenticated
+    // by the permanently signed Hub APK. It cannot add apps or change their signer.
+    static String releaseRepo(JSONObject release) throws Exception {
+        java.net.URI u=new java.net.URI(release.getString("apkUrl"));
+        if(!Trust.secureHost(u.toString(),"github.com")||u.getRawQuery()!=null)throw new SecurityException("Release URL rejected");
+        String path=u.getPath();
+        if(!path.matches("/sargteapot/[A-Za-z0-9._-]+/releases/download/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\\.apk"))throw new SecurityException("Release path rejected");
+        return path.split("/")[2];
+    }
+    synchronized void acceptPinned(byte[] bytes,boolean persist) throws Exception {
+        if(baseline==null||!PUBLIC_KEY.isEmpty())throw new SecurityException("Pinned feed unavailable");
+        JSONObject incoming=new JSONObject(new String(bytes,StandardCharsets.UTF_8));validate(incoming);
+        long seq=incoming.getLong("sequence"),end=incoming.getLong("expiresAt"),now=System.currentTimeMillis()/1000L;
+        if(seq<=0||seq>now+600||end<=seq||end-seq>7L*86400L||(persist&&end<=now))throw new SecurityException("Invalid live catalogue timestamp");
+        if(pinnedFeed&&seq<data.getLong("sequence"))throw new SecurityException("Catalogue rollback rejected");
+        Map<String,JSONObject> offered=new HashMap<>(),current=new HashMap<>();
+        JSONArray live=incoming.getJSONArray("apps"),old=data.getJSONArray("apps"),base=baseline.getJSONArray("apps");
+        for(int i=0;i<live.length();i++){JSONObject a=live.getJSONObject(i);offered.put(a.getString("packageName"),a);}
+        for(int i=0;i<old.length();i++){JSONObject a=old.getJSONObject(i);current.put(a.getString("packageName"),a);}
+        JSONArray merged=new JSONArray();
+        for(int i=0;i<base.length();i++){
+            JSONObject original=base.getJSONObject(i),a=new JSONObject(original.toString());
+            JSONArray originalReleases=original.getJSONArray("releases");
+            JSONObject first=originalReleases.optJSONObject(0),offer=offered.get(original.getString("packageName"));
+            if(first!=null&&!SelfUpdate.isHub(original)){
+                if(offer==null||!original.getString("id").equals(offer.getString("id"))||!original.getString("status").equals(offer.getString("status")))throw new SecurityException("Approved app missing or changed: "+a.getString("name"));
+                JSONArray releases=offer.getJSONArray("releases");JSONObject latest=releases.optJSONObject(0);
+                if(latest==null)throw new SecurityException("No verified release for "+a.getString("name"));
+                String cert=first.getString("certificateSha256"),repo=releaseRepo(first);
+                for(int j=0;j<releases.length();j++){
+                    JSONObject r=releases.getJSONObject(j);
+                    if(!cert.equals(r.getString("certificateSha256"))||!repo.equals(releaseRepo(r)))throw new SecurityException("App identity changed");
+                }
+                JSONObject prev=current.get(a.getString("packageName")).getJSONArray("releases").optJSONObject(0);
+                long minimum=prev==null?first.getLong("versionCode"):Math.max(first.getLong("versionCode"),prev.getLong("versionCode"));
+                if(latest.getLong("versionCode")<minimum)throw new SecurityException("App version rollback");
+                if(prev!=null&&latest.getLong("versionCode")==prev.getLong("versionCode")&&!latest.getString("sha256").equals(prev.getString("sha256")))throw new SecurityException("APK changed without version bump");
+                a.put("releases",releases);
+            }
+            merged.put(a);
+        }
+        JSONObject next=new JSONObject().put("schema",1).put("sequence",seq).put("expiresAt",end).put("apps",merged);
+        if(pinnedFeed&&seq==data.getLong("sequence")&&!next.toString().equals(data.toString()))throw new SecurityException("Conflicting catalogue sequence");
+        if(persist){FileOutputStream out=pinnedCache.startWrite();try{out.write(bytes);pinnedCache.finishWrite(out);}catch(Exception e){pinnedCache.failWrite(out);throw e;}}
+        data=next;trusted=true;bundled=false;pinnedFeed=true;
+    }
     synchronized boolean fresh(){return trusted&&data.optLong("expiresAt")>System.currentTimeMillis()/1000L;}
-    synchronized String status(){if(fresh())return bundled?"Verified packaged catalogue · live updates pending":"Verified live catalogue";if(trusted)return "Catalogue expired · installation disabled";return "Staging catalogue · installation disabled";}
+    synchronized String status(){if(fresh())return bundled?"Verified packaged catalogue":pinnedFeed?"Live releases · pinned APK signatures":"Verified signed live catalogue";if(trusted)return "Catalogue expired · installation disabled";return "Staging catalogue · installation disabled";}
     void refresh() throws Exception {
-        if(PUBLIC_KEY.isEmpty())throw new IllegalStateException(bundled?"Live catalogue not connected yet. This build uses a verified packaged snapshot.":"Staging only — catalogue signing not configured");
-        HttpsURLConnection c=(HttpsURLConnection)new URL(URL).openConnection();c.setConnectTimeout(12000);c.setReadTimeout(12000);c.setInstanceFollowRedirects(false);
-        try{c.setUseCaches(false);c.setRequestProperty("Cache-Control","no-cache");if(c.getResponseCode()!=200)throw new IOException("Catalogue unavailable");try(InputStream in=c.getInputStream()){accept(read(in,MAX),true);}}finally{c.disconnect();}
+        if(PUBLIC_KEY.isEmpty()&&baseline==null)throw new IllegalStateException("Staging only — catalogue signing not configured");
+        HttpsURLConnection c=(HttpsURLConnection)new URL(PUBLIC_KEY.isEmpty()?PINNED_URL:URL).openConnection();c.setConnectTimeout(12000);c.setReadTimeout(12000);c.setInstanceFollowRedirects(false);
+        try{c.setUseCaches(false);c.setRequestProperty("Cache-Control","no-cache");if(c.getResponseCode()!=200)throw new IOException("Catalogue unavailable");try(InputStream in=c.getInputStream()){byte[] bytes=read(in,MAX);if(PUBLIC_KEY.isEmpty())acceptPinned(bytes,true);else accept(bytes,true);}}finally{c.disconnect();}
     }
 }

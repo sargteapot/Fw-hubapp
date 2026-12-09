@@ -14,3 +14,6 @@ Dispatch `signed-candidate.yml` on `main` with `publish=true` only after permane
 
 ## 0.2.0-alpha
 Rounded Falcon Blue dashboard, compact app cards and actions, hidden Hub catalogue card. Hub checks its own public GitHub releases separately, requires its permanent installed signing certificate and the exact signed APK identity, and is appended last to Update All. Other apps still use the verified packaged catalogue. An explicit version-matched release-request file on main can trigger signing and publication; routine pushes only run CI. Device testing remains required.
+
+## 0.4.0-alpha update reliability
+Approved public app identities come from the permanently signed bootstrap. The advisory live HTTPS index can refresh these packages only, with the exact pre-approved repository and certificate, version monotonicity, checksum and size checks. It cannot authorize a new app or signing identity. APK verification and Android install confirmation remain mandatory. The separately signed catalogue remains the path for automatic new-app enrolment. Update All confirms Android's actual installed package before advancing and reports skipped/failed apps. Hub is last. No new secret is required for the advisory index.
