@@ -1,0 +1,41 @@
+{
+  "owner": "sargteapot",
+  "apps": [
+    {
+      "id": "timesheets",
+      "repo": "Timesheet",
+      "tag": "v1.8",
+      "asset": "FW-Timesheets-8.apk",
+      "versionCode": 8,
+      "versionName": "1.8",
+      "certificateSha256": "ec39d0dca6fc51675ac9130bb6cdead9575591b4e209becd421ee191c36cc959"
+    },
+    {
+      "id": "fuel",
+      "repo": "Fw-Fuel",
+      "tag": "v0.13-alpha",
+      "asset": "FW-Fuel-13.apk",
+      "versionCode": 13,
+      "versionName": "0.13-alpha",
+      "certificateSha256": "964e9bdd82892581f2fcb6b5e54a54e4b9764d199bb66205c58f4340a0d238c3"
+    },
+    {
+      "id": "sales",
+      "repo": "Fw-Sales-Tracker",
+      "tag": "v0.5.1",
+      "asset": "FW-Sales-Tracker-6.apk",
+      "versionCode": 6,
+      "versionName": "0.5.1",
+      "certificateSha256": "28f2032dc54faae97e002df65cdac238a1c4a1228eee0783c4eb2c487b39e2a1"
+    },
+    {
+      "id": "clicker",
+      "repo": "Fw-Clicker",
+      "tag": "v0.1.14-alpha",
+      "asset": "FW-Clicker-15.apk",
+      "versionCode": 15,
+      "versionName": "0.1.14-alpha",
+      "certificateSha256": "321e6cff9b5627e85a9c229ed40a27c2e9cce901495f883c3a1b1d6ba46fa633"
+    }
+  ]
+}
