@@ -1,0 +1,79 @@
+name: Publish verified live FW catalogue
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 * * * *'
+  push:
+    branches: [main]
+    paths: ['catalogue/public-key.der.b64','catalogue/publish-request.txt']
+permissions:
+  contents: read
+concurrency:
+  group: catalogue-publication
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require pinned public catalogue key
+        run: test -s catalogue/public-key.der.b64
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools build-tools;35.0.0'
+      - run: python3 tools/test_catalogue.py && python3 tools/test_discovery.py
+      - env:
+          FW_CATALOGUE_API_TOKEN: ${{ github.token }}
+        run: python3 tools/discover_catalogue.py --build-tools "$ANDROID_HOME/build-tools/35.0.0" --output staging/live-catalogue.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: checked-catalogue
+          path: staging/live-catalogue.json
+  sign-and-publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: checked-catalogue
+          path: staging
+      - name: Sign and publish only the checked catalogue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CATALOGUE_KEY: ${{ secrets.FW_CATALOGUE_SIGNING_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          umask 077
+          test -n "$CATALOGUE_KEY"
+          key=$(mktemp "$RUNNER_TEMP/catalogue.XXXXXX")
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$CATALOGUE_KEY" > "$key"
+          if git ls-remote --exit-code --heads origin catalogue-live >/dev/null; then
+            git fetch origin catalogue-live
+            git show origin/catalogue-live:catalogue-signed.json > staging/previous.json
+            python3 tools/sign_catalogue.py --payload staging/live-catalogue.json --public-key catalogue/public-key.der.b64 --private-key "$key" --previous staging/previous.json --output "$RUNNER_TEMP/catalogue-signed.json"
+            git worktree add -b publication "$RUNNER_TEMP/live" origin/catalogue-live
+          else
+            python3 tools/sign_catalogue.py --payload staging/live-catalogue.json --public-key catalogue/public-key.der.b64 --private-key "$key" --output "$RUNNER_TEMP/catalogue-signed.json"
+            git worktree add --detach "$RUNNER_TEMP/live" HEAD
+            git -C "$RUNNER_TEMP/live" switch --orphan publication
+          fi
+          rm -f "$key"
+          cp "$RUNNER_TEMP/catalogue-signed.json" "$RUNNER_TEMP/live/catalogue-signed.json"
+          git -C "$RUNNER_TEMP/live" config user.name 'github-actions[bot]'
+          git -C "$RUNNER_TEMP/live" config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git -C "$RUNNER_TEMP/live" add catalogue-signed.json
+          git -C "$RUNNER_TEMP/live" commit -m "Publish checked FW catalogue"
+          git -C "$RUNNER_TEMP/live" push origin HEAD:refs/heads/catalogue-live

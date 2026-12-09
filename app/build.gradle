@@ -1,11 +1,15 @@
 plugins { id 'com.android.application' }
 def verifiedBootstrap = providers.gradleProperty('fwVerifiedBootstrap').orElse('false').get() == 'true'
+def catalogueKeyFile = rootProject.file('catalogue/public-key.der.b64')
+def catalogueKey = catalogueKeyFile.exists() ? catalogueKeyFile.text.trim() : ''
+if (!(catalogueKey ==~ /[A-Za-z0-9+\/=]*/)) throw new GradleException('Invalid catalogue public key encoding')
 android {
     namespace 'nz.co.fordwalls.hub'
     compileSdk 36
     buildFeatures { buildConfig true }
     defaultConfig {
         buildConfigField 'boolean', 'VERIFIED_BOOTSTRAP', 'false'
+        buildConfigField 'String', 'CATALOGUE_PUBLIC_KEY', '"' + catalogueKey + '"'
         applicationId 'nz.co.fordwalls.hub'
         minSdk 26
         targetSdk 36
