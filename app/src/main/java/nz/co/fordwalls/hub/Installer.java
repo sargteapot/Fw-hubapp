@@ -21,6 +21,7 @@ final class Installer {
     static File download(Context c,JSONObject app,JSONObject release,Catalogue catalogue) throws Exception {
         String pkg=app.getString("packageName"),status=app.getString("status"),hash=release.getString("sha256"),pin=release.getString("certificateSha256");long code=release.getLong("versionCode"),size=release.getLong("sizeBytes");
         if(release.optInt("minSdk",26)>Build.VERSION.SDK_INT)throw new SecurityException("This release requires a newer Android version");
+        if(!catalogue.channelAllows(release))throw new SecurityException("Release channel not enabled");
         boolean self=SelfUpdate.isHub(app);boolean authorised=self?SelfUpdate.eligible(app,release):catalogue.authorised(app,release);
         PackageInfo old=installed(c,pkg);if(self&&(old==null||!SelfUpdate.PIN.equals(cert(old))))throw new SecurityException("Hub signing identity differs");
         if(!Trust.canInstall(old==null?0:version(old),code,authorised,status.equals("public")||status.equals("experimental"),hash,pin))throw new SecurityException("Release is not eligible");

@@ -68,7 +68,7 @@ def verify(row, app, owner, tools, tmp):
     if len(raw) > 2 * 1024 * 1024:
         raise ValueError("release metadata too large")
     release = json.loads(raw)
-    if release.get("draft") or release.get("tag_name") != row["tag"] or (app["status"] == "public" and release.get("prerelease")):
+    if release.get("draft") or release.get("tag_name") != row["tag"]:
         raise ValueError("release channel mismatch")
     assets = [a for a in release["assets"] if a["name"] == row["asset"] and a.get("state") == "uploaded"]
     if len(assets) != 1:
@@ -98,7 +98,7 @@ def verify(row, app, owner, tools, tmp):
     apk.unlink()
     return {"versionCode":row["versionCode"],"versionName":row["versionName"],"apkUrl":url,
             "sha256":hashval,"certificateSha256":row["certificateSha256"],"sizeBytes":count,
-            "minSdk":minimum,"notes":(release.get("body") or "")[:3000]}
+            "minSdk":minimum,"notes":(release.get("body") or "")[:3000],"prerelease":release.get("prerelease") is not False}
 
 def main():
     parser = argparse.ArgumentParser()

@@ -63,9 +63,16 @@ def verified_release(repo,app,pin,r,asset,tools,folder):
         if not 0<code<2**31 or not 0<len(version)<=100:raise ValueError("invalid version")
         expected={"versionCode":code,"versionName":version,"certificateSha256":pin}
         minimum=parse_apk(badging,cert,expected,app["packageName"])
-        return dict(expected,apkUrl=url,sha256=h,sizeBytes=size,minSdk=minimum,notes=(r.get("body") or "")[:3000])
+        return dict(expected,apkUrl=url,sha256=h,sizeBytes=size,minSdk=minimum,notes=(r.get("body") or "")[:3000],prerelease=r.get("prerelease") is not False)
     finally:
         file.unlink(missing_ok=True)
+
+def keep_channels(releases):
+    ordered=sorted(releases,key=lambda r:r["versionCode"],reverse=True)
+    selected=ordered[:3]
+    stable=next((r for r in ordered if r.get("prerelease") is False and re.fullmatch(r"[0-9]+(?:\.[0-9]+){1,3}",r["versionName"])),None)
+    if stable and stable not in selected:selected.append(stable)
+    return selected
 
 def scan(repo,app,pin,tools,folder,baseline=None):
     releases=api(f"/repos/{OWNER}/{repo}/releases?per_page=12")
@@ -74,7 +81,7 @@ def scan(repo,app,pin,tools,folder,baseline=None):
         exact=verify(baseline,app,OWNER,tools,folder)
         verified[exact["versionCode"]]=exact
     for r in releases:
-        if r.get("draft") or (app["status"]=="public" and r.get("prerelease")):continue
+        if r.get("draft"):continue
         choices=[a for a in r.get("assets",[]) if a.get("name","").endswith(".apk") and not re.search("debug|unsigned|unaligned",a["name"],re.I)]
         if len(choices)>8:raise ValueError("too many candidate APKs")
         for asset in choices:
@@ -86,7 +93,7 @@ def scan(repo,app,pin,tools,folder,baseline=None):
                 code=result["versionCode"]
                 if code in verified and verified[code]["sha256"]!=result["sha256"]:raise ValueError("conflicting signed APK version")
                 verified[code]=result
-    return sorted(verified.values(),key=lambda r:r["versionCode"],reverse=True)[:3]
+    return keep_channels(verified.values())
 
 def public_repos():
     found=[]

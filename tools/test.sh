@@ -2,9 +2,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
-javac -d "$tmp" app/src/main/java/nz/co/fordwalls/hub/Trust.java tests/TrustTest.java app/src/main/java/nz/co/fordwalls/hub/FeedbackReport.java tests/FeedbackReportTest.java
+javac -d "$tmp" app/src/main/java/nz/co/fordwalls/hub/Trust.java tests/TrustTest.java app/src/main/java/nz/co/fordwalls/hub/FeedbackReport.java tests/FeedbackReportTest.java app/src/main/java/nz/co/fordwalls/hub/ReleaseChannel.java tests/ReleaseChannelTest.java
 java -cp "$tmp" nz.co.fordwalls.hub.TrustTest
 java -cp "$tmp" nz.co.fordwalls.hub.FeedbackReportTest
+java -cp "$tmp" nz.co.fordwalls.hub.ReleaseChannelTest
 python3 - <<'PY'
 import json
 p=json.load(open('app/src/main/assets/catalogue.json'))

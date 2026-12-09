@@ -21,6 +21,9 @@ final class Catalogue {
     final Map<String,JSONObject> directOffers=new HashMap<>();
     final Map<String,Long> directChecked=new HashMap<>();
     volatile String directStatus="";
+    volatile boolean includeAlpha=true;
+    synchronized void setIncludeAlpha(boolean value){if(includeAlpha!=value){includeAlpha=value;directOffers.clear();directChecked.clear();directStatus="";}}
+    boolean channelAllows(JSONObject r){return r!=null&&ReleaseChannel.allows(includeAlpha,r.optString("versionName"),r.has("prerelease")&&!r.optBoolean("prerelease",true));}
     volatile JSONObject data;
     volatile boolean trusted=false, bundled=false;
     Catalogue(Context c) throws Exception {
@@ -116,12 +119,12 @@ final class Catalogue {
         data=next;trusted=true;bundled=false;pinnedFeed=true;
     }
     synchronized boolean authorised(JSONObject app,JSONObject r){
-        if(r==null)return false;
+        if(!channelAllows(r))return false;
         if(fresh()){JSONArray apps=data.optJSONArray("apps");for(int i=0;i<apps.length();i++){JSONObject a=apps.optJSONObject(i);if(!a.optString("packageName").equals(app.optString("packageName")))continue;JSONArray rs=a.optJSONArray("releases");for(int j=0;j<rs.length();j++)if(rs.optJSONObject(j).toString().equals(r.toString()))return true;}}
         String pkg=app.optString("packageName");JSONObject offer=directOffers.get(pkg);Long checked=directChecked.get(pkg);
         return offer!=null&&checked!=null&&android.os.SystemClock.elapsedRealtime()-checked<=3600000&&offer.toString().equals(r.toString());
     }
-    synchronized JSONObject latest(JSONObject app){JSONObject current=app.optJSONArray("releases").optJSONObject(0),direct=directOffers.get(app.optString("packageName"));if(direct!=null&&authorised(app,direct)&&(current==null||direct.optLong("versionCode")>=current.optLong("versionCode")))return direct;return current;}
+    synchronized JSONObject latest(JSONObject app){JSONObject current=null;JSONArray releases=app.optJSONArray("releases");for(int i=0;i<releases.length();i++){JSONObject r=releases.optJSONObject(i);if(channelAllows(r)){current=r;break;}}JSONObject direct=directOffers.get(app.optString("packageName"));if(direct!=null&&authorised(app,direct)&&(current==null||direct.optLong("versionCode")>=current.optLong("versionCode")))return direct;return current;}
     void refreshDirect() {
         if(baseline==null||!PUBLIC_KEY.isEmpty())return;
         JSONArray apps=baseline.optJSONArray("apps");int ok=0,failed=0;
@@ -129,8 +132,8 @@ final class Catalogue {
             JSONObject a=apps.optJSONObject(i),pin=a.optJSONArray("releases").optJSONObject(0);String pkg=a.optString("packageName");
             if(pin==null||SelfUpdate.isHub(a))continue;
             JSONObject previous=null;
-            synchronized(this){JSONArray current=data.optJSONArray("apps");for(int j=0;j<current.length();j++){JSONObject x=current.optJSONObject(j);if(pkg.equals(x.optString("packageName")))previous=x.optJSONArray("releases").optJSONObject(0);}JSONObject d=directOffers.get(pkg);if(d!=null&&(previous==null||d.optLong("versionCode")>previous.optLong("versionCode")))previous=d;}
-            try{JSONObject offer=ReleaseCheck.check(a,pin,previous);if(offer==null){failed++;continue;}synchronized(this){directOffers.put(pkg,offer);directChecked.put(pkg,android.os.SystemClock.elapsedRealtime());}ok++;}catch(Exception e){failed++;}
+            synchronized(this){JSONArray current=data.optJSONArray("apps");for(int j=0;j<current.length();j++){JSONObject x=current.optJSONObject(j);if(pkg.equals(x.optString("packageName")))previous=latest(x);}JSONObject d=directOffers.get(pkg);if(d!=null&&(previous==null||d.optLong("versionCode")>previous.optLong("versionCode")))previous=d;}
+            try{JSONObject offer=ReleaseCheck.check(a,pin,previous,includeAlpha);if(offer==null){failed++;continue;}synchronized(this){directOffers.put(pkg,offer);directChecked.put(pkg,android.os.SystemClock.elapsedRealtime());}ok++;}catch(Exception e){failed++;}
         }
         directStatus="Direct release checks: "+ok+" successful"+(failed>0?", "+failed+" unavailable":"");
     }
