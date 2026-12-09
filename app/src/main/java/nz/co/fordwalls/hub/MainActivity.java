@@ -18,11 +18,11 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ExecutorService;
 
 public class MainActivity extends Activity {
-    Catalogue catalogue; LinearLayout root,body; TextView notice; String page="Home"; boolean busy=false; String catalogueError=""; final java.util.ArrayList<String> failures=new java.util.ArrayList<>(); boolean confirmingInstall=false; final java.util.ArrayDeque<JSONObject> updateQueue=new java.util.ArrayDeque<>(); File pendingApk; JSONObject pendingApp,pendingRelease; static final int INSTALL_REQUEST=42; JSONObject selfRelease; boolean selfChecked=false; String selfError=""; final ExecutorService io=Executors.newSingleThreadExecutor();
+    Catalogue catalogue; LinearLayout root,body; TextView notice; String page="Home"; boolean busy=false; String catalogueError=""; final java.util.ArrayList<String> failures=new java.util.ArrayList<>(); boolean confirmingInstall=false; final java.util.ArrayDeque<JSONObject> updateQueue=new java.util.ArrayDeque<>(); File pendingApk; JSONObject pendingApp,pendingRelease; static final int INSTALL_REQUEST=42, SAVE_APK_REQUEST=43; File exportApk; String exportHash; JSONObject selfRelease; boolean selfChecked=false; String selfError=""; final ExecutorService io=Executors.newSingleThreadExecutor();
     final int bg=Color.rgb(16,25,35), panel=Color.rgb(23,36,49), ink=Color.rgb(243,245,248), muted=Color.rgb(169,184,201), blue=Color.rgb(21,87,166), ice=Color.rgb(128,186,255);
-    @Override public void onCreate(Bundle state){super.onCreate(state); try{catalogue=new Catalogue(this);catalogue.setIncludeAlpha(getPreferences(0).getBoolean("includeAlpha",true));}catch(Exception e){new AlertDialog.Builder(this).setMessage("Catalogue could not be opened.").setPositiveButton("Close",(d,w)->finish()).show();return;} render();if(state!=null&&state.containsKey("pendingApp")){try{pendingApp=new JSONObject(state.getString("pendingApp"));pendingRelease=new JSONObject(state.getString("pendingRelease"));pendingApk=new File(getCacheDir(),"verified/"+state.getString("pendingFile"));JSONArray queue=new JSONArray(state.getString("queue","[]"));for(int i=0;i<queue.length();i++)updateQueue.add(queue.getJSONObject(i));busy=true;notice.setText("Waiting for Android installer…");}catch(Exception e){stopQueue("Previous update interrupted; retry safely");}}else if(getPreferences(0).getBoolean("auto",true))refresh(false);}
+    @Override public void onCreate(Bundle state){super.onCreate(state); try{catalogue=new Catalogue(this);catalogue.setIncludeAlpha(getPreferences(0).getBoolean("includeAlpha",true));}catch(Exception e){new AlertDialog.Builder(this).setMessage("Catalogue could not be opened.").setPositiveButton("Close",(d,w)->finish()).show();return;} render();if(state!=null&&state.containsKey("pendingApp")){try{pendingApp=new JSONObject(state.getString("pendingApp"));pendingRelease=new JSONObject(state.getString("pendingRelease"));pendingApk=new File(getCacheDir(),"verified/"+state.getString("pendingFile"));JSONArray queue=new JSONArray(state.getString("queue","[]"));for(int i=0;i<queue.length();i++)updateQueue.add(queue.getJSONObject(i));busy=true;notice.setText("Waiting for Android installer…");}catch(Exception e){stopQueue("Previous update interrupted; retry safely");}}else if(state!=null&&state.containsKey("exportFile")){String file=state.getString("exportFile","");String hash=state.getString("exportHash","");if(file.matches("[a-fA-F0-9-]{36}\\.apk")&&Trust.hex(hash)){exportApk=new File(getCacheDir(),"verified/"+file);exportHash=hash;busy=true;notice.setText("Choose where to save the verified APK…");}}else if(getPreferences(0).getBoolean("auto",true))refresh(false);}
     @Override public void onResume(){super.onResume();if(catalogue!=null&&!busy)render();}
-    @Override protected void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);if(pendingApp!=null&&pendingRelease!=null&&pendingApk!=null){state.putString("pendingApp",pendingApp.toString());state.putString("pendingRelease",pendingRelease.toString());state.putString("pendingFile",pendingApk.getName());state.putString("queue",new JSONArray(updateQueue).toString());}}
+    @Override protected void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);if(pendingApp!=null&&pendingRelease!=null&&pendingApk!=null){state.putString("pendingApp",pendingApp.toString());state.putString("pendingRelease",pendingRelease.toString());state.putString("pendingFile",pendingApk.getName());state.putString("queue",new JSONArray(updateQueue).toString());}if(exportApk!=null&&exportHash!=null){state.putString("exportFile",exportApk.getName());state.putString("exportHash",exportHash);}}
     @Override public void onDestroy(){io.shutdownNow();artIo.shutdownNow();super.onDestroy();}
     int dp(int n){return (int)(getResources().getDisplayMetrics().density*n+.5f);}
     LinearLayout vertical(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
@@ -71,7 +71,77 @@ public class MainActivity extends Activity {
         if(p!=null&&release!=null&&Installer.version(p)>release.optLong("versionCode"))card.addView(text("Your installed version is newer",12,muted));
         LinearLayout actions=horizontal();boolean offer=available(a,p,release);if(p!=null)weighted(actions,action("Open",!offer,()->{Intent intent=getPackageManager().getLaunchIntentForPackage(a.optString("packageName"));if(intent!=null)startActivity(intent);else message("No launch activity available");}));if(offer)weighted(actions,action(p==null?"Install":"Update",true,()->install(a,release)));if(status.equals("restricted"))weighted(actions,action("Access",p==null,()->open("https://apps.fordwalls.co.nz/")));weighted(actions,action("More",false,()->more(a,p,release)));wide(card,actions);
     }
-    void more(JSONObject a,PackageInfo p,JSONObject release){java.util.ArrayList<String> options=new java.util.ArrayList<>();if(release!=null)options.add("Release history");options.add("Feedback");new AlertDialog.Builder(this).setTitle(a.optString("name")).setItems(options.toArray(new String[0]),(d,w)->{if(options.get(w).equals("Release history"))history(a);else feedback(a.optString("name"),p==null?"Not installed":p.versionName);}).setNegativeButton("Close",null).show();}
+    void more(JSONObject a,PackageInfo p,JSONObject release){
+        java.util.ArrayList<String> options=new java.util.ArrayList<>();
+        if(catalogue.historyPin(a)!=null)options.add("Choose version / downgrade");
+        if(release!=null)options.add("Release history");
+        options.add("Feedback");
+        new AlertDialog.Builder(this).setTitle(a.optString("name")).setItems(options.toArray(new String[0]),(d,w)->{
+            String selection=options.get(w);
+            if(selection.equals("Choose version / downgrade"))chooseVersion(a);
+            else if(selection.equals("Release history"))history(a);
+            else feedback(a.optString("name"),p==null?"Not installed":p.versionName);
+        }).setNegativeButton("Close",null).show();
+    }
+    void chooseVersion(JSONObject a){
+        if(busy||pendingApp!=null)return;
+        busy=true;notice.setText("Checking previous published versions…");
+        io.execute(()->{
+            try{
+                JSONArray versions=catalogue.versions(a);
+                runOnUiThread(()->{busy=false;if(isDestroyed()||isFinishing())return;render();showVersions(a,versions);});
+            }catch(Exception e){runOnUiThread(()->{busy=false;if(isDestroyed()||isFinishing())return;render();new AlertDialog.Builder(this).setTitle("Version history unavailable").setMessage(e.getMessage()==null?"Check your connection and retry.":e.getMessage()).setPositiveButton("Close",null).show();});}
+        });
+    }
+    void showVersions(JSONObject a,JSONArray versions){
+        if(versions.length()==0){message("No eligible published versions in this channel");return;}
+        PackageInfo installed=Installer.installed(this,a.optString("packageName"));
+        long code=installed==null?0:Installer.version(installed);
+        java.util.ArrayList<String> labels=new java.util.ArrayList<>();
+        for(int n=0;n<versions.length();n++){
+            JSONObject r=versions.optJSONObject(n);long v=r.optLong("versionCode");String label=r.optString("versionName")+" · "+(ReleaseChannel.stable(r.optString("versionName"),r.has("prerelease")&&!r.optBoolean("prerelease",true))?"Stable":"Preview");
+            if(!compatible(r))label+=" · Incompatible Android";
+            else if(v==code)label+=" · Installed";
+            else if(v<code)label+=" · Older version";
+            else if(n==0)label+=" · Latest available";
+            labels.add(label);
+        }
+        new AlertDialog.Builder(this).setTitle(a.optString("name")+" — choose version").setItems(labels.toArray(new String[0]),(d,n)->selectVersion(a,versions.optJSONObject(n))).setNegativeButton("Close",null).show();
+    }
+    void selectVersion(JSONObject a,JSONObject r){
+        if(r==null||!catalogue.authorised(a,r)||!compatible(r)){message("Version unavailable or incompatible; refresh and retry");return;}
+        PackageInfo p=Installer.installed(this,a.optString("packageName"));long installed=p==null?0:Installer.version(p),offered=r.optLong("versionCode");
+        if(offered>installed){install(a,r);return;}
+        if(offered==installed){new AlertDialog.Builder(this).setTitle("Already installed").setMessage("This version is already installed. You can save a verified copy of the APK for recovery.").setNegativeButton("Close",null).setPositiveButton("Save APK",(d,w)->saveVersion(a,r)).show();return;}
+        new AlertDialog.Builder(this).setTitle("Older version — downgrade").setMessage("Installed: "+p.versionName+"\nSelected: "+r.optString("versionName")+"\n\nAndroid normally blocks installing an older signed app over a newer one. Hub can verify and save the older APK, but will not uninstall anything. Export and confirm your app data backup first. A manual uninstall can erase local data, and older versions may not restore newer backups. Older builds may contain fixed security bugs.").setNegativeButton("Cancel",null).setPositiveButton("Verify & save APK",(d,w)->saveVersion(a,r)).show();
+    }
+    void saveVersion(JSONObject a,JSONObject r){
+        if(busy||pendingApp!=null||!catalogue.authorised(a,r))return;
+        busy=true;notice.setText("Verifying selected APK…");
+        io.execute(()->{try{
+            File apk=Installer.archive(this,a,r,catalogue);
+            runOnUiThread(()->{
+                if(isDestroyed()||isFinishing()){apk.delete();return;}
+                exportApk=apk;exportHash=r.optString("sha256");
+                try{Intent picker=new Intent(Intent.ACTION_CREATE_DOCUMENT);picker.addCategory(Intent.CATEGORY_OPENABLE);picker.setType("application/vnd.android.package-archive");picker.putExtra(Intent.EXTRA_TITLE,a.optString("name").replaceAll("[^A-Za-z0-9_-]","-")+"-"+r.optString("versionName").replaceAll("[^A-Za-z0-9_.-]","-")+".apk");startActivityForResult(picker,SAVE_APK_REQUEST);}catch(Exception e){finishExport("File picker unavailable");}
+            });
+        }catch(Exception e){runOnUiThread(()->{if(!isDestroyed())finishExport(e.getMessage()==null?"APK verification failed":e.getMessage());});}});
+    }
+    void finishExport(String msg){if(exportApk!=null)exportApk.delete();exportApk=null;exportHash=null;busy=false;if(!isDestroyed()&&!isFinishing()){render();message(msg);}}
+    void exportResult(int result,Intent data){
+        if(exportApk==null||result!=RESULT_OK||data==null||data.getData()==null){finishExport("Save cancelled");return;}
+        final File file=exportApk;final String hash=exportHash;final Uri destination=data.getData();notice.setText("Saving verified APK…");
+        io.execute(()->{String outcome;
+            try{
+                if(!Trust.hex(hash)||!hash.equals(Trust.sha256(file)))throw new SecurityException("APK changed");
+                try(java.io.InputStream in=new java.io.FileInputStream(file);java.io.OutputStream out=getContentResolver().openOutputStream(destination,"wt")){
+                    if(out==null)throw new java.io.IOException("Cannot open destination");byte[] b=new byte[65536];int n;while((n=in.read(b))!=-1)out.write(b,0,n);
+                }
+                outcome="Verified APK saved. No app was uninstalled.";
+            }catch(Exception e){outcome="Save failed; delete any incomplete destination file and retry.";}
+            final String resultMessage=outcome;runOnUiThread(()->finishExport(resultMessage));
+        });
+    }
     void feedback(String app,String installed){
         ScrollView scroll=new ScrollView(this);LinearLayout content=vertical();content.setPadding(dp(20),dp(10),dp(20),dp(16));scroll.addView(content);
         content.addView(text(app+" · "+installed,15,ice));
@@ -112,7 +182,7 @@ public class MainActivity extends Activity {
         if(attempts>0){new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->verifyInstalled(attempts-1,result),350);return;}
         failed(pendingApp.optString("name"),result==RESULT_CANCELED?"Installation cancelled or declined":"Android did not install the expected version");
     }
-    @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request!=INSTALL_REQUEST||pendingApp==null||confirmingInstall)return;confirmingInstall=true;verifyInstalled(12,result);}
+    @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==SAVE_APK_REQUEST){exportResult(result,data);return;}if(request!=INSTALL_REQUEST||pendingApp==null||confirmingInstall)return;confirmingInstall=true;verifyInstalled(12,result);}
     void message(String s){Toast.makeText(this,s==null?"Operation failed":s,Toast.LENGTH_LONG).show();}
     void open(String url){startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}
 }

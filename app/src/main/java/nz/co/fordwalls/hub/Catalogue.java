@@ -20,9 +20,11 @@ final class Catalogue {
     JSONObject baseline; boolean pinnedFeed=false;
     final Map<String,JSONObject> directOffers=new HashMap<>();
     final Map<String,Long> directChecked=new HashMap<>();
+    final Map<String,JSONArray> historicalOffers=new HashMap<>();
+    final Map<String,Long> historicalChecked=new HashMap<>();
     volatile String directStatus="";
     volatile boolean includeAlpha=true;
-    synchronized void setIncludeAlpha(boolean value){if(includeAlpha!=value){includeAlpha=value;directOffers.clear();directChecked.clear();directStatus="";}}
+    synchronized void setIncludeAlpha(boolean value){if(includeAlpha!=value){includeAlpha=value;directOffers.clear();directChecked.clear();historicalOffers.clear();historicalChecked.clear();directStatus="";}}
     boolean channelAllows(JSONObject r){return r!=null&&ReleaseChannel.allows(includeAlpha,r.optString("versionName"),r.has("prerelease")&&!r.optBoolean("prerelease",true));}
     volatile JSONObject data;
     volatile boolean trusted=false, bundled=false;
@@ -122,9 +124,38 @@ final class Catalogue {
         if(!channelAllows(r))return false;
         if(fresh()){JSONArray apps=data.optJSONArray("apps");for(int i=0;i<apps.length();i++){JSONObject a=apps.optJSONObject(i);if(!a.optString("packageName").equals(app.optString("packageName")))continue;JSONArray rs=a.optJSONArray("releases");for(int j=0;j<rs.length();j++)if(rs.optJSONObject(j).toString().equals(r.toString()))return true;}}
         String pkg=app.optString("packageName");JSONObject offer=directOffers.get(pkg);Long checked=directChecked.get(pkg);
-        return offer!=null&&checked!=null&&android.os.SystemClock.elapsedRealtime()-checked<=3600000&&offer.toString().equals(r.toString());
+        if(offer!=null&&checked!=null&&android.os.SystemClock.elapsedRealtime()-checked<=3600000&&offer.toString().equals(r.toString()))return true;
+        JSONArray versions=historicalOffers.get(pkg);Long at=historicalChecked.get(pkg);
+        if(versions!=null&&at!=null&&android.os.SystemClock.elapsedRealtime()-at<=3600000&&isApprovedIdentity(app)){for(int j=0;j<versions.length();j++)if(versions.optJSONObject(j).toString().equals(r.toString()))return true;}
+        return false;
     }
-    synchronized JSONObject latest(JSONObject app){JSONObject current=null;JSONArray releases=app.optJSONArray("releases");for(int i=0;i<releases.length();i++){JSONObject r=releases.optJSONObject(i);if(channelAllows(r)){current=r;break;}}JSONObject direct=directOffers.get(app.optString("packageName"));if(direct!=null&&authorised(app,direct)&&(current==null||direct.optLong("versionCode")>=current.optLong("versionCode")))return direct;return current;}
+    synchronized boolean isApprovedIdentity(JSONObject app){
+        if(app==null||SelfUpdate.isHub(app))return false;
+        JSONArray apps=data.optJSONArray("apps");
+        for(int i=0;i<apps.length();i++){JSONObject a=apps.optJSONObject(i);if(!a.optString("packageName").equals(app.optString("packageName"))||!a.optString("id").equals(app.optString("id")))continue;String status=a.optString("status");return ("public".equals(status)||"experimental".equals(status))&&status.equals(app.optString("status"));}
+        return false;
+    }
+    synchronized JSONObject historyPin(JSONObject app){
+        if(!isApprovedIdentity(app))return null;
+        JSONObject source=PUBLIC_KEY.isEmpty()?baseline:(fresh()?data:null);
+        if(source==null)return null;
+        JSONArray apps=source.optJSONArray("apps");for(int i=0;i<apps.length();i++){JSONObject a=apps.optJSONObject(i);if(a.optString("packageName").equals(app.optString("packageName"))&&a.optString("id").equals(app.optString("id")))return a.optJSONArray("releases").optJSONObject(0);}
+        return null;
+    }
+    JSONArray versions(JSONObject app) throws Exception {
+        JSONObject pin=historyPin(app);if(pin==null)throw new SecurityException("No approved signing identity for this app");
+        boolean channel=includeAlpha;JSONArray remote=ReleaseCheck.history(app,pin,channel);
+        synchronized(this){
+            if(channel!=includeAlpha||!isApprovedIdentity(app))throw new SecurityException("Release channel changed; refresh and try again");
+            historicalOffers.put(app.optString("packageName"),remote);historicalChecked.put(app.optString("packageName"),android.os.SystemClock.elapsedRealtime());
+            java.util.TreeMap<Long,JSONObject> merged=new java.util.TreeMap<>(java.util.Collections.reverseOrder());
+            JSONArray known=app.optJSONArray("releases");
+            for(int i=0;i<known.length();i++){JSONObject r=known.optJSONObject(i);if(authorised(app,r))merged.put(r.optLong("versionCode"),r);}
+            for(int i=0;i<remote.length();i++){JSONObject r=remote.optJSONObject(i),old=merged.get(r.optLong("versionCode"));if(old!=null&&!old.optString("sha256").equals(r.optString("sha256"))){historicalOffers.remove(app.optString("packageName"));historicalChecked.remove(app.optString("packageName"));throw new SecurityException("Release changed without a version bump");}merged.put(r.optLong("versionCode"),r);}
+            return new JSONArray(merged.values());
+        }
+    }
+    synchronized JSONObject latest(JSONObject app){JSONObject current=null;JSONArray releases=app.optJSONArray("releases");for(int i=0;i<releases.length();i++){JSONObject r=releases.optJSONObject(i);if(channelAllows(r)&&r.optInt("minSdk",26)<=android.os.Build.VERSION.SDK_INT){current=r;break;}}JSONObject direct=directOffers.get(app.optString("packageName"));if(direct!=null&&direct.optInt("minSdk",26)<=android.os.Build.VERSION.SDK_INT&&authorised(app,direct)&&(current==null||direct.optLong("versionCode")>=current.optLong("versionCode")))return direct;return current;}
     void refreshDirect() {
         if(baseline==null||!PUBLIC_KEY.isEmpty())return;
         JSONArray apps=baseline.optJSONArray("apps");int ok=0,failed=0;

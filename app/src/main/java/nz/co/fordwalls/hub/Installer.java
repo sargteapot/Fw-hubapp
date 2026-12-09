@@ -19,12 +19,21 @@ final class Installer {
     }
     static PackageInfo installed(Context c,String pkg){try{return c.getPackageManager().getPackageInfo(pkg,flags());}catch(PackageManager.NameNotFoundException e){return null;}}
     static File download(Context c,JSONObject app,JSONObject release,Catalogue catalogue) throws Exception {
+        return obtain(c,app,release,catalogue,false);
+    }
+    // Export only: no installation or uninstall intent is issued here.
+    static File archive(Context c,JSONObject app,JSONObject release,Catalogue catalogue) throws Exception {
+        return obtain(c,app,release,catalogue,true);
+    }
+    private static File obtain(Context c,JSONObject app,JSONObject release,Catalogue catalogue,boolean exportOnly) throws Exception {
         String pkg=app.getString("packageName"),status=app.getString("status"),hash=release.getString("sha256"),pin=release.getString("certificateSha256");long code=release.getLong("versionCode"),size=release.getLong("sizeBytes");
         if(release.optInt("minSdk",26)>Build.VERSION.SDK_INT)throw new SecurityException("This release requires a newer Android version");
         if(!catalogue.channelAllows(release))throw new SecurityException("Release channel not enabled");
         boolean self=SelfUpdate.isHub(app);boolean authorised=self?SelfUpdate.eligible(app,release):catalogue.authorised(app,release);
         PackageInfo old=installed(c,pkg);if(self&&(old==null||!SelfUpdate.PIN.equals(cert(old))))throw new SecurityException("Hub signing identity differs");
-        if(!Trust.canInstall(old==null?0:version(old),code,authorised,status.equals("public")||status.equals("experimental"),hash,pin))throw new SecurityException("Release is not eligible");
+        if(exportOnly){
+            if(self||!authorised||!catalogue.isApprovedIdentity(app)||code<=0||!Trust.hex(hash)||!Trust.hex(pin)||!(status.equals("public")||status.equals("experimental")))throw new SecurityException("Archive not eligible");
+        }else if(!Trust.canInstall(old==null?0:version(old),code,authorised,status.equals("public")||status.equals("experimental"),hash,pin))throw new SecurityException("Release is not eligible");
         if(old!=null&&!cert(old).equals(pin))throw new SecurityException("Installed certificate differs; do not uninstall");
         File dir=new File(c.getCacheDir(),"verified");if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException("Cache unavailable");File file=new File(dir,UUID.randomUUID()+".apk");
         try{

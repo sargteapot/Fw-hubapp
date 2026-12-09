@@ -15,13 +15,19 @@ final class ReleaseCheck {
         return m.group(1);
     }
     static JSONObject check(JSONObject app,JSONObject pinned,JSONObject previous,boolean includeAlpha) throws Exception {
+        return scan(app,pinned,previous,includeAlpha,false).optJSONObject(0);
+    }
+    static JSONArray history(JSONObject app,JSONObject pinned,boolean includeAlpha) throws Exception {
+        return scan(app,pinned,null,includeAlpha,true);
+    }
+    private static JSONArray scan(JSONObject app,JSONObject pinned,JSONObject previous,boolean includeAlpha,boolean historical) throws Exception {
         String repo=Catalogue.releaseRepo(pinned),prefix=prefix(pinned);
         boolean speedometer="Fw-Speedometer".equals(repo)&&"nz.co.fordwalls.speedometer".equals(app.optString("packageName"));
-        if(prefix==null&&!speedometer)return null;
+        if(prefix==null&&!speedometer)return new JSONArray();
         String base="https://github.com/sargteapot/"+repo+"/releases/download/";
-        JSONArray list=new JSONArray(new String(SelfUpdate.get("https://api.github.com/repos/sargteapot/"+repo+"/releases?per_page=12",true,1024*1024),StandardCharsets.UTF_8));
-        long minimum=Math.max(includeAlpha?pinned.getLong("versionCode"):0,previous==null?0:previous.getLong("versionCode"));
-        JSONObject best=null;
+        JSONArray list=new JSONArray(new String(SelfUpdate.get("https://api.github.com/repos/sargteapot/"+repo+"/releases?per_page="+(historical?100:12),true,historical?4*1024*1024:1024*1024),StandardCharsets.UTF_8));
+        long minimum=historical?0:Math.max(includeAlpha?pinned.getLong("versionCode"):0,previous==null?0:previous.getLong("versionCode"));
+        java.util.TreeMap<Long,JSONObject> found=new java.util.TreeMap<>(java.util.Collections.reverseOrder());
         for(int i=0;i<list.length();i++){
             JSONObject release=list.getJSONObject(i);String tag=release.optString("tag_name");
             if(release.optBoolean("draft")||!ReleaseChannel.validTag(tag)||!ReleaseChannel.allows(includeAlpha,tag.substring(1),release.has("prerelease")&&!release.optBoolean("prerelease",true)))continue;
@@ -42,10 +48,10 @@ final class ReleaseCheck {
                 }
                 if(code==pinned.getLong("versionCode")&&!hash.equals(pinned.getString("sha256")))throw new SecurityException("Pinned release changed");
                 if(previous!=null&&code==previous.getLong("versionCode")&&!hash.equals(previous.getString("sha256")))throw new SecurityException("Release changed without version bump");
-                if(best!=null&&code==best.getLong("versionCode")&&!hash.equals(best.getString("sha256")))throw new SecurityException("Conflicting release version");
-                if(best==null||code>best.getLong("versionCode"))best=new JSONObject().put("versionCode",code).put("versionName",tag.substring(1)).put("prerelease",release.optBoolean("prerelease",true)).put("apkUrl",url).put("sha256",hash).put("certificateSha256",pinned.getString("certificateSha256")).put("sizeBytes",size).put("minSdk",pinned.optInt("minSdk",26)).put("notes",release.optString("body","").substring(0,Math.min(3000,release.optString("body","").length())));
+                JSONObject existing=found.get(code);if(existing!=null&&!hash.equals(existing.getString("sha256")))throw new SecurityException("Conflicting release version");
+                if(existing==null)found.put(code,new JSONObject().put("versionCode",code).put("versionName",tag.substring(1)).put("prerelease",release.optBoolean("prerelease",true)).put("apkUrl",url).put("sha256",hash).put("certificateSha256",pinned.getString("certificateSha256")).put("sizeBytes",size).put("minSdk",pinned.optInt("minSdk",26)).put("notes",release.optString("body","").substring(0,Math.min(3000,release.optString("body","").length()))));
             }
         }
-        return best;
+        return new JSONArray(found.values());
     }
 }
