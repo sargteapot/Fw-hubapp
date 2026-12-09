@@ -61,7 +61,7 @@ jobs:
           trap 'rm -f "$key"' EXIT
           printf '%s\n' "$CATALOGUE_KEY" > "$key"
           if git ls-remote --exit-code --heads origin catalogue-live >/dev/null; then
-            git fetch origin catalogue-live
+            git fetch origin refs/heads/catalogue-live:refs/remotes/origin/catalogue-live
             git show origin/catalogue-live:catalogue-signed.json > staging/previous.json
             python3 tools/sign_catalogue.py --payload staging/live-catalogue.json --public-key catalogue/public-key.der.b64 --private-key "$key" --previous staging/previous.json --output "$RUNNER_TEMP/catalogue-signed.json"
             git worktree add -b publication "$RUNNER_TEMP/live" origin/catalogue-live

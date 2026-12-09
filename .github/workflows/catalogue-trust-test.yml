@@ -1,0 +1,28 @@
+name: Catalogue signature interoperability
+on:
+  push:
+    branches: [main]
+    paths: ['catalogue/**','tools/sign_catalogue.py','tools/test_web_catalogue.cjs','.github/workflows/catalogue-trust-test.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  signature:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tools/test_web_catalogue.cjs
+      - name: Sign synthetic payload using throwaway test key
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/catalogue-test"
+          cd "$RUNNER_TEMP/catalogue-test"
+          openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out test.pem
+          openssl pkey -in test.pem -pubout -outform DER | base64 -w0 > pin.txt
+          python3 -c 'import json,time; s=int(time.time()); print(json.dumps(dict(schema=1,sequence=s,expiresAt=s+604800,apps=[])))' > payload.json
+          python3 "$GITHUB_WORKSPACE/tools/sign_catalogue.py" --payload payload.json --public-key pin.txt --private-key test.pem --output signed.json
+          node -e 'const fs=require("fs"); globalThis.crypto=require("crypto").webcrypto; require(process.env.GITHUB_WORKSPACE+"/catalogue/website-apps.js").verify(JSON.parse(fs.readFileSync("signed.json","utf8")),fs.readFileSync("pin.txt","utf8")).then(()=>console.log("OpenSSL to WebCrypto verified")).catch(e=>{console.error(e);process.exitCode=1})'
+          if python3 "$GITHUB_WORKSPACE/tools/sign_catalogue.py" --payload payload.json --public-key pin.txt --private-key test.pem --previous signed.json --output rejected.json; then echo "Replay test failed"; exit 1; fi
