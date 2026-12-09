@@ -9,6 +9,8 @@ on:
       - 'tools/test_catalogue.py'
       - 'app/src/main/assets/catalogue.json'
       - '.github/workflows/catalogue-check.yml'
+      - 'app/build.gradle'
+      - 'app/src/main/java/**'
 permissions:
   contents: read
 jobs:
@@ -26,6 +28,16 @@ jobs:
           packages: 'platform-tools build-tools;35.0.0'
       - run: python3 tools/test_catalogue.py
       - run: python3 tools/verify_catalogue.py --build-tools "$ANDROID_HOME/build-tools/35.0.0" --output staging/catalogue.json
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - name: Compile unsigned release with verified bootstrap (no signing)
+        run: |
+          set -euo pipefail
+          mkdir -p app/src/release/assets
+          cp staging/catalogue.json app/src/release/assets/verified-catalogue.json
+          gradle --no-daemon -PfwVerifiedBootstrap=true :app:assembleRelease :app:lintRelease
+          unzip -p app/build/outputs/apk/release/app-release-unsigned.apk assets/verified-catalogue.json | cmp - staging/catalogue.json
       - uses: actions/upload-artifact@v4
         with:
           name: UNSIGNED-catalogue-staging-only

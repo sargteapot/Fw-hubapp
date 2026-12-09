@@ -7,3 +7,6 @@ local.properties
 *.pem
 *.key
 .env
+app/src/release/assets/verified-catalogue.json
+candidate/
+staging/

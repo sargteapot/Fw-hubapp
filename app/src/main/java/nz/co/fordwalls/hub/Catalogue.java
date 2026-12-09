@@ -17,10 +17,21 @@ final class Catalogue {
     final Context context;
     final AtomicFile cache;
     JSONObject data;
-    boolean trusted=false;
+    boolean trusted=false, bundled=false;
     Catalogue(Context c) throws Exception {
         context=c; cache=new AtomicFile(new File(c.getFilesDir(),"catalogue-signed.json"));
         try(InputStream in=c.getAssets().open("catalogue.json")) {data=new JSONObject(new String(read(in,MAX),StandardCharsets.UTF_8)); validate(data);}
+        // Permanent APK signing authenticates this release-only CI-verified bootstrap.
+        if(BuildConfig.VERIFIED_BOOTSTRAP &&
+           (c.getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)==0) {
+            try(InputStream in=c.getAssets().open("verified-catalogue.json")) {
+                JSONObject verified=new JSONObject(new String(read(in,MAX),StandardCharsets.UTF_8));
+                validate(verified);
+                if(verified.getLong("sequence")<=0 || verified.getLong("expiresAt")<=verified.getLong("sequence"))
+                    throw new SecurityException("Invalid packaged catalogue");
+                data=verified; trusted=true; bundled=true;
+            }
+        }
         if(!PUBLIC_KEY.isEmpty()) try { accept(cache.readFully(),false); } catch(Exception ignored){}
     }
     static byte[] read(InputStream in,int max) throws IOException {
@@ -37,7 +48,7 @@ final class Catalogue {
             String icon=x.optString("iconUrl");if(!icon.isEmpty()&&!Trust.secureHost(icon,"apps.fordwalls.co.nz"))throw new IOException("Invalid artwork URL");
             JSONArray releases=x.getJSONArray("releases"); if(releases.length()>50)throw new IOException("Too many releases");
             if((status.equals("restricted")||status.equals("discontinued"))&&releases.length()>0)throw new IOException("Restricted or discontinued release leaked");
-            long last=Long.MAX_VALUE;for(int j=0;j<releases.length();j++){JSONObject r=releases.getJSONObject(j);long code=r.getLong("versionCode"); if(code<=0||code>=last||!Trust.hex(r.getString("sha256"))||!Trust.hex(r.getString("certificateSha256"))||!Trust.secureHost(r.getString("apkUrl"),"github.com","apps.fordwalls.co.nz")||r.getLong("sizeBytes")<=0||r.getLong("sizeBytes")>250L*1024*1024)throw new IOException("Invalid release");last=code;r.getString("versionName");}
+            long last=Long.MAX_VALUE;for(int j=0;j<releases.length();j++){JSONObject r=releases.getJSONObject(j);long code=r.getLong("versionCode"); if(code<=0||code>=last||!Trust.hex(r.getString("sha256"))||!Trust.hex(r.getString("certificateSha256"))||!Trust.secureHost(r.getString("apkUrl"),"github.com","apps.fordwalls.co.nz")||r.getLong("sizeBytes")<=0||r.getLong("sizeBytes")>250L*1024*1024)throw new IOException("Invalid release");last=code;r.getString("versionName");if(r.has("minSdk")&&(r.getInt("minSdk")<1||r.getInt("minSdk")>1000))throw new IOException("Invalid minimum Android version");}
         }
     }
     synchronized void accept(byte[] bytes,boolean persist) throws Exception {
@@ -48,11 +59,12 @@ final class Catalogue {
         if(trusted && next.getLong("sequence")==data.getLong("sequence") && !next.toString().equals(data.toString()))throw new SecurityException("Conflicting catalogue sequence");
         if(persist&&next.getLong("expiresAt")<=System.currentTimeMillis()/1000L)throw new SecurityException("Catalogue expired");
         if(persist){FileOutputStream out=cache.startWrite();try{out.write(bytes);cache.finishWrite(out);}catch(Exception e){cache.failWrite(out);throw e;}}
-        data=next;trusted=true;
+        data=next;trusted=true;bundled=false;
     }
     synchronized boolean fresh(){return trusted&&data.optLong("expiresAt")>System.currentTimeMillis()/1000L;}
+    synchronized String status(){if(fresh())return bundled?"Verified packaged catalogue · live updates pending":"Verified live catalogue";if(trusted)return "Catalogue expired · installation disabled";return "Staging catalogue · installation disabled";}
     void refresh() throws Exception {
-        if(PUBLIC_KEY.isEmpty())throw new IllegalStateException("Staging only — catalogue signing not configured");
+        if(PUBLIC_KEY.isEmpty())throw new IllegalStateException(bundled?"Live catalogue not connected yet. This build uses a verified packaged snapshot.":"Staging only — catalogue signing not configured");
         HttpsURLConnection c=(HttpsURLConnection)new URL(URL).openConnection();c.setConnectTimeout(12000);c.setReadTimeout(12000);c.setInstanceFollowRedirects(false);
         try{if(c.getResponseCode()!=200)throw new IOException("Catalogue unavailable");try(InputStream in=c.getInputStream()){accept(read(in,MAX),true);}}finally{c.disconnect();}
     }

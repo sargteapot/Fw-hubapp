@@ -1,8 +1,11 @@
 plugins { id 'com.android.application' }
+def verifiedBootstrap = providers.gradleProperty('fwVerifiedBootstrap').orElse('false').get() == 'true'
 android {
     namespace 'nz.co.fordwalls.hub'
     compileSdk 36
+    buildFeatures { buildConfig true }
     defaultConfig {
+        buildConfigField 'boolean', 'VERIFIED_BOOTSTRAP', 'false'
         applicationId 'nz.co.fordwalls.hub'
         minSdk 26
         targetSdk 36
@@ -10,6 +13,9 @@ android {
         versionName '0.1.0-alpha'
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
-    buildTypes { release { minifyEnabled false } }
+    buildTypes { release {
+        minifyEnabled false
+        buildConfigField 'boolean', 'VERIFIED_BOOTSTRAP', verifiedBootstrap ? 'true' : 'false'
+    } }
 }
 dependencies { implementation 'androidx.core:core:1.16.0' }

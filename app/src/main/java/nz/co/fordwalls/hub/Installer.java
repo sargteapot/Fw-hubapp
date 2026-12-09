@@ -20,6 +20,7 @@ final class Installer {
     static PackageInfo installed(Context c,String pkg){try{return c.getPackageManager().getPackageInfo(pkg,flags());}catch(PackageManager.NameNotFoundException e){return null;}}
     static File download(Context c,JSONObject app,JSONObject release,Catalogue catalogue) throws Exception {
         String pkg=app.getString("packageName"),status=app.getString("status"),hash=release.getString("sha256"),pin=release.getString("certificateSha256");long code=release.getLong("versionCode"),size=release.getLong("sizeBytes");
+        if(release.optInt("minSdk",26)>Build.VERSION.SDK_INT)throw new SecurityException("This release requires a newer Android version");
         PackageInfo old=installed(c,pkg);if(!Trust.canInstall(old==null?0:version(old),code,catalogue.fresh(),status.equals("public")||status.equals("experimental"),hash,pin))throw new SecurityException("Release is not eligible");
         if(old!=null&&!cert(old).equals(pin))throw new SecurityException("Installed certificate differs; do not uninstall");
         File dir=new File(c.getCacheDir(),"verified");if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException("Cache unavailable");File file=new File(dir,UUID.randomUUID()+".apk");
