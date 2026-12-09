@@ -17,3 +17,6 @@ Rounded Falcon Blue dashboard, compact app cards and actions, hidden Hub catalog
 
 ## 0.4.0-alpha update reliability
 Approved public app identities come from the permanently signed bootstrap. The advisory live HTTPS index can refresh these packages only, with the exact pre-approved repository and certificate, version monotonicity, checksum and size checks. It cannot authorize a new app or signing identity. APK verification and Android install confirmation remain mandatory. The separately signed catalogue remains the path for automatic new-app enrolment. Update All confirms Android's actual installed package before advancing and reports skipped/failed apps. Hub is last. No new secret is required for the advisory index.
+
+## 0.4.1-alpha
+Check Updates and Update All check approved repositories directly in addition to the hourly advisory index. Direct candidates are limited to exact previously pinned repository, package and signing identity, unambiguous version-code filenames and digests. Android verifies the actual APK version and signer before installation; failed queries do not extend other apps' expiry. New app enrolment still needs a signed catalogue. No new key required for existing app checks.

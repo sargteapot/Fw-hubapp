@@ -20,9 +20,9 @@ final class SelfUpdate {
         URL u=new URL(url);
         for(int hop=0;hop<5;hop++){
             if(api?!Trust.secureHost(u.toString(),"api.github.com"):!Trust.secureHost(u.toString(),"github.com","release-assets.githubusercontent.com","objects.githubusercontent.com"))throw new SecurityException("Self-update origin rejected");
-            HttpsURLConnection c=(HttpsURLConnection)u.openConnection();c.setInstanceFollowRedirects(false);c.setConnectTimeout(12000);c.setReadTimeout(12000);c.setRequestProperty("User-Agent","FW-Hub");
+            HttpsURLConnection c=(HttpsURLConnection)u.openConnection();c.setInstanceFollowRedirects(false);c.setUseCaches(false);c.setRequestProperty("Cache-Control","no-cache");c.setConnectTimeout(12000);c.setReadTimeout(12000);c.setRequestProperty("User-Agent","FW-Hub");
             if(api)c.setRequestProperty("Accept","application/vnd.github+json");
-            try{int code=c.getResponseCode();if(!api&&(code==301||code==302||code==303||code==307||code==308)){String loc=c.getHeaderField("Location");if(loc==null)throw new IOException("Missing redirect");u=new URL(u,loc);continue;}if(code!=200)throw new IOException("Hub release check unavailable");try(InputStream in=c.getInputStream()){return Catalogue.read(in,max);}}finally{c.disconnect();}
+            try{int code=c.getResponseCode();if(!api&&(code==301||code==302||code==303||code==307||code==308)){String loc=c.getHeaderField("Location");if(loc==null)throw new IOException("Missing redirect");u=new URL(u,loc);continue;}if(code!=200)throw new IOException("Release check unavailable (HTTP "+code+")");try(InputStream in=c.getInputStream()){return Catalogue.read(in,max);}}finally{c.disconnect();}
         }throw new IOException("Too many redirects");
     }
     static JSONObject check(Context c) throws Exception {

@@ -1,0 +1,50 @@
+package nz.co.fordwalls.hub;
+
+import org.json.*;
+import java.nio.charset.StandardCharsets;
+import java.util.regex.*;
+
+/** Public release metadata only proposes downloads; the APK's permanent signer,
+ * actual package and actual version must still be verified by Installer. */
+final class ReleaseCheck {
+    static String prefix(JSONObject r) throws Exception {
+        String path=new java.net.URI(r.getString("apkUrl")).getPath();
+        String asset=path.substring(path.lastIndexOf('/')+1);
+        Matcher m=Pattern.compile("([A-Za-z0-9_-]+-)([1-9][0-9]{0,8})\\.apk").matcher(asset);
+        if(!m.matches()||Long.parseLong(m.group(2))!=r.getLong("versionCode"))return null;
+        return m.group(1);
+    }
+    static JSONObject check(JSONObject app,JSONObject pinned,JSONObject previous) throws Exception {
+        String repo=Catalogue.releaseRepo(pinned),prefix=prefix(pinned);
+        if(prefix==null)return null;
+        String base="https://github.com/sargteapot/"+repo+"/releases/download/";
+        JSONArray list=new JSONArray(new String(SelfUpdate.get("https://api.github.com/repos/sargteapot/"+repo+"/releases?per_page=12",true,1024*1024),StandardCharsets.UTF_8));
+        long minimum=Math.max(pinned.getLong("versionCode"),previous==null?0:previous.getLong("versionCode"));
+        JSONObject best=null;
+        for(int i=0;i<list.length();i++){
+            JSONObject release=list.getJSONObject(i);String tag=release.optString("tag_name");
+            if(release.optBoolean("draft")||("public".equals(app.optString("status"))&&release.optBoolean("prerelease"))||!tag.matches("v[0-9]+(?:\\.[0-9]+){1,3}(?:-[A-Za-z0-9.-]+)?"))continue;
+            JSONArray assets=release.optJSONArray("assets");if(assets==null)continue;
+            for(int j=0;j<assets.length();j++){
+                JSONObject asset=assets.getJSONObject(j);String name=asset.optString("name");
+                Matcher match=Pattern.compile(Pattern.quote(prefix)+"([1-9][0-9]{0,8})\\.apk").matcher(name);
+                if(!match.matches()||!"uploaded".equals(asset.optString("state")))continue;
+                long code=Long.parseLong(match.group(1)),size=asset.optLong("size");String url=base+tag+"/"+name;
+                if(code<minimum||size<=0||size>250L*1024*1024||!url.equals(asset.optString("browser_download_url")))continue;
+                String digest=asset.optString("digest"),hash=digest.startsWith("sha256:")?digest.substring(7):"";
+                if(!Trust.hex(hash)){
+                    boolean checksum=false;
+                    for(int k=0;k<assets.length();k++){JSONObject a=assets.getJSONObject(k);if((name+".sha256").equals(a.optString("name"))&&(url+".sha256").equals(a.optString("browser_download_url"))&&"uploaded".equals(a.optString("state")))checksum=true;}
+                    if(!checksum)continue;
+                    String[] bits=new String(SelfUpdate.get(url+".sha256",false,4096),StandardCharsets.UTF_8).trim().split("\\s+");
+                    if(bits.length!=2||!(bits[1].equals(name)||bits[1].equals("*"+name))||!Trust.hex(bits[0]))continue;hash=bits[0];
+                }
+                if(code==pinned.getLong("versionCode")&&!hash.equals(pinned.getString("sha256")))throw new SecurityException("Pinned release changed");
+                if(previous!=null&&code==previous.getLong("versionCode")&&!hash.equals(previous.getString("sha256")))throw new SecurityException("Release changed without version bump");
+                if(best!=null&&code==best.getLong("versionCode")&&!hash.equals(best.getString("sha256")))throw new SecurityException("Conflicting release version");
+                if(best==null||code>best.getLong("versionCode"))best=new JSONObject().put("versionCode",code).put("versionName",tag.substring(1)).put("apkUrl",url).put("sha256",hash).put("certificateSha256",pinned.getString("certificateSha256")).put("sizeBytes",size).put("minSdk",pinned.optInt("minSdk",26)).put("notes",release.optString("body","").substring(0,Math.min(3000,release.optString("body","").length())));
+            }
+        }
+        return best;
+    }
+}

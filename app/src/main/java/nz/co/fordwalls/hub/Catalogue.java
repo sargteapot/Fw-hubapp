@@ -18,6 +18,9 @@ final class Catalogue {
     final Context context;
     final AtomicFile cache,pinnedCache;
     JSONObject baseline; boolean pinnedFeed=false;
+    final Map<String,JSONObject> directOffers=new HashMap<>();
+    final Map<String,Long> directChecked=new HashMap<>();
+    volatile String directStatus="";
     volatile JSONObject data;
     volatile boolean trusted=false, bundled=false;
     Catalogue(Context c) throws Exception {
@@ -111,6 +114,25 @@ final class Catalogue {
         if(pinnedFeed&&seq==data.getLong("sequence")&&!next.toString().equals(data.toString()))throw new SecurityException("Conflicting catalogue sequence");
         if(persist){FileOutputStream out=pinnedCache.startWrite();try{out.write(bytes);pinnedCache.finishWrite(out);}catch(Exception e){pinnedCache.failWrite(out);throw e;}}
         data=next;trusted=true;bundled=false;pinnedFeed=true;
+    }
+    synchronized boolean authorised(JSONObject app,JSONObject r){
+        if(r==null)return false;
+        if(fresh()){JSONArray apps=data.optJSONArray("apps");for(int i=0;i<apps.length();i++){JSONObject a=apps.optJSONObject(i);if(!a.optString("packageName").equals(app.optString("packageName")))continue;JSONArray rs=a.optJSONArray("releases");for(int j=0;j<rs.length();j++)if(rs.optJSONObject(j).toString().equals(r.toString()))return true;}}
+        String pkg=app.optString("packageName");JSONObject offer=directOffers.get(pkg);Long checked=directChecked.get(pkg);
+        return offer!=null&&checked!=null&&android.os.SystemClock.elapsedRealtime()-checked<=3600000&&offer.toString().equals(r.toString());
+    }
+    synchronized JSONObject latest(JSONObject app){JSONObject current=app.optJSONArray("releases").optJSONObject(0),direct=directOffers.get(app.optString("packageName"));if(direct!=null&&authorised(app,direct)&&(current==null||direct.optLong("versionCode")>=current.optLong("versionCode")))return direct;return current;}
+    void refreshDirect() {
+        if(baseline==null||!PUBLIC_KEY.isEmpty())return;
+        JSONArray apps=baseline.optJSONArray("apps");int ok=0,failed=0;
+        for(int i=0;i<apps.length();i++){
+            JSONObject a=apps.optJSONObject(i),pin=a.optJSONArray("releases").optJSONObject(0);String pkg=a.optString("packageName");
+            if(pin==null||SelfUpdate.isHub(a))continue;
+            JSONObject previous=null;
+            synchronized(this){JSONArray current=data.optJSONArray("apps");for(int j=0;j<current.length();j++){JSONObject x=current.optJSONObject(j);if(pkg.equals(x.optString("packageName")))previous=x.optJSONArray("releases").optJSONObject(0);}JSONObject d=directOffers.get(pkg);if(d!=null&&(previous==null||d.optLong("versionCode")>previous.optLong("versionCode")))previous=d;}
+            try{JSONObject offer=ReleaseCheck.check(a,pin,previous);if(offer==null){failed++;continue;}synchronized(this){directOffers.put(pkg,offer);directChecked.put(pkg,android.os.SystemClock.elapsedRealtime());}ok++;}catch(Exception e){failed++;}
+        }
+        directStatus="Direct release checks: "+ok+" successful"+(failed>0?", "+failed+" unavailable":"");
     }
     synchronized boolean fresh(){return trusted&&data.optLong("expiresAt")>System.currentTimeMillis()/1000L;}
     synchronized String status(){if(fresh())return bundled?"Verified packaged catalogue":pinnedFeed?"Live releases · pinned APK signatures":"Verified signed live catalogue";if(trusted)return "Catalogue expired · installation disabled";return "Staging catalogue · installation disabled";}
