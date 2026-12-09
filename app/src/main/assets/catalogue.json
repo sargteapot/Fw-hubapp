@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "sequence": 0,
+  "expiresAt": 0,
+  "apps": [
+    {
+      "id": "timesheets",
+      "name": "FW Timesheets",
+      "packageName": "nz.co.fordwalls.fwtimesheets",
+      "status": "public",
+      "description": "Work hours, earnings, allowances and exports.",
+      "iconUrl": "https://apps.fordwalls.co.nz/assets/timesheets.png",
+      "releases": []
+    },
+    {
+      "id": "fuel",
+      "name": "FW Fuel Tracker",
+      "packageName": "nz.co.fordwalls.fwfuel",
+      "status": "experimental",
+      "description": "Fuel, AdBlue, odometers and running costs.",
+      "iconUrl": "https://apps.fordwalls.co.nz/assets/fuel.webp",
+      "releases": []
+    },
+    {
+      "id": "sales",
+      "name": "FW Sales Tracker",
+      "packageName": "nz.co.fordwalls.salestracker",
+      "status": "experimental",
+      "description": "Sales, stock, orders and receipts.",
+      "iconUrl": "https://apps.fordwalls.co.nz/assets/sales.png",
+      "releases": []
+    },
+    {
+      "id": "clicker",
+      "name": "FW Clicker",
+      "packageName": "nz.co.fordwalls.fwclicker",
+      "status": "experimental",
+      "description": "Touch and gesture automation.",
+      "iconUrl": "https://apps.fordwalls.co.nz/assets/clicker.png",
+      "releases": []
+    },
+    {
+      "id": "speedometer",
+      "name": "FW Speedometer",
+      "packageName": "nz.co.fordwalls.speedometer",
+      "status": "experimental",
+      "description": "Supplementary GPS speed, trips and alerts.",
+      "iconUrl": "https://apps.fordwalls.co.nz/assets/speedometer.webp",
+      "releases": []
+    },
+    {
+      "id": "driver",
+      "name": "FW Driver",
+      "packageName": "nz.co.fordwalls.transportercam",
+      "status": "restricted",
+      "description": "Transport job management; authorised access required.",
+      "iconUrl": "https://apps.fordwalls.co.nz/assets/driver.png",
+      "releases": []
+    },
+    {
+      "id": "hub",
+      "name": "FW Hub",
+      "packageName": "nz.co.fordwalls.hub",
+      "status": "experimental",
+      "description": "Manage Ford Walls applications.",
+      "iconUrl": "",
+      "releases": []
+    }
+  ]
+}

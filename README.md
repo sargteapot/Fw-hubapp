@@ -1,2 +1,7 @@
-# Fw-hubapp
-The hub as a app
+# FW Hub — Android staging prototype
+
+Repository target: sargteapot/Fw-hubapp (public source approved by owner). Distinct from Fw-Hub (main website) and Fw-Apps (download website). Package proposed `nz.co.fordwalls.hub`; development version `0.1.0-alpha`, code 1. JDK 17, Android SDK 36, Gradle 8.13, AGP 8.11.1. `bash tools/test.sh` runs standalone trust checks; `gradle :app:assembleDebug :app:lintDebug` builds/checks the native Java Android shell. No SDK or Gradle in this container; Android build not performed. Debug build is for test devices only and cannot establish permanent identity. GitHub Actions CI and signed-candidate workflow are drafted, not executed. Signed candidate workflow must be manually dispatched after key recovery/creation, verified secrets and expected certificate variable, and approved signing environment. No publication step yet; no production APK.
+
+Native views, Falcon Blue dark palette, Home/Applications/Updates/Settings, locally bundled official app logo crops, offline seed, device-local installed package/version detection and launch, feedback share draft, restricted access info link, release history and staged signed catalogue/cache/download verifier. Signed endpoint/public key unset deliberately, so downloads/install/update are disabled. The code path is not tested on Android. Launcher and catalogue use the approved FW Hub neon network artwork; original archived in Drive FW Hub Android/FW-Hub-Logo.png. Future remote artwork, accessibility/rotation/large-font checks, background checks/notifications, Update All queue, self-update, user access/feedback endpoint, trusted release publication, and real-device testing remain open. No private data or signing material included.
+
+Do not touch other repos or the existing website until integrated staging and device acceptance. See CATALOGUE.md and Drive live handover.

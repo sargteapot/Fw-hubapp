@@ -1,0 +1,48 @@
+name: Signed candidate (no public release)
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  candidate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: signing
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+      - run: bash tools/test.sh && gradle --no-daemon :app:assembleRelease :app:lintRelease
+      - name: Sign and verify
+        env:
+          KS_B64: ${{ secrets.FW_SIGNING_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.FW_SIGNING_STORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.FW_SIGNING_KEY_PASSWORD }}
+          ALIAS: ${{ secrets.FW_SIGNING_KEY_ALIAS }}
+          EXPECTED_CERT: ${{ vars.FW_HUB_CERT_SHA256 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          umask 077
+          [[ -n "$KS_B64" && -n "$KS_PASS" && -n "$KEY_PASS" && -n "$ALIAS" && "$EXPECTED_CERT" =~ ^[a-f0-9]{64}$ ]]
+          key=$(mktemp "$RUNNER_TEMP/fw-hub.XXXXXX")
+          trap 'rm -f "$key" "$RUNNER_TEMP/hub-aligned.apk"' EXIT
+          printf '%s' "$KS_B64" | base64 --decode > "$key"
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/zipalign" -p -f 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/hub-aligned.apk"
+          mkdir -p candidate
+          "$tools/apksigner" sign --ks "$key" --ks-key-alias "$ALIAS" --ks-pass env:KS_PASS --key-pass env:KEY_PASS --out candidate/FW-Hub-1.apk "$RUNNER_TEMP/hub-aligned.apk"
+          actual=$("$tools/apksigner" verify --verbose --print-certs candidate/FW-Hub-1.apk | awk -F': ' '/certificate SHA-256 digest:/{print tolower($2)}')
+          [[ "$actual" == "$EXPECTED_CERT" ]]
+          (cd candidate && sha256sum FW-Hub-1.apk > FW-Hub-1.apk.sha256)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fw-hub-signed-staging
+          path: candidate/
+          retention-days: 30
