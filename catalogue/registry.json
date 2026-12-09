@@ -40,10 +40,10 @@
     {
       "id": "launcher",
       "repo": "Fw-Launcher",
-      "tag": "v0.2.0-alpha",
-      "asset": "FW-Launcher-2.apk",
-      "versionCode": 2,
-      "versionName": "0.2.0-alpha",
+      "tag": "v0.3.0-alpha",
+      "asset": "FW-Launcher-3.apk",
+      "versionCode": 3,
+      "versionName": "0.3.0-alpha",
       "certificateSha256": "57c6f941941c86d88f73b8b01633e8f57be2cf8c1c2a648c88faebed2fb0437c"
     }
   ]
