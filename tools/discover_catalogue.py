@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""Discover explicitly opted-in public apps and verify actual signed APKs."""
+import argparse, base64, hashlib, json, pathlib, re, subprocess, tempfile, time
+import urllib.error, urllib.parse
+from verify_catalogue import ROOT, MAX, HOSTS, HEX, PART, request, parse_apk
+
+OWNER="sargteapot"
+API="https://api.github.com"
+PKG=re.compile(r"nz\.co\.fordwalls(?:\.[A-Za-z][A-Za-z0-9_]*)+")
+ID=re.compile(r"[a-z0-9-]{1,50}")
+ICON=re.compile(r"[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*\.(?:png|webp)")
+FORBIDDEN={"transport","fw-driver","fw-dispatch","fw-apps","fw-hub","fw-hubapp"}
+HUB_PIN="ecced7c2f0a95939ebb919cd87403dafed2fed91d59f3cf179f0acc9a174e8c2"
+
+def api(path,max_bytes=4*1024*1024):
+    with request(API+path,{"api.github.com"}) as r:
+        data=r.read(max_bytes+1)
+    if len(data)>max_bytes: raise ValueError("oversized API response")
+    return json.loads(data)
+
+def marker(repo):
+    try: doc=api(f"/repos/{OWNER}/{repo}/contents/fw-app.json",65536)
+    except urllib.error.HTTPError as e:
+        if e.code==404:return None
+        raise
+    if doc.get("encoding")!="base64" or doc.get("size",0)>12000:return None
+    return json.loads(base64.b64decode(doc["content"]))
+
+def validate_marker(m,repo):
+    if not isinstance(m,dict) or m.get("schema")!=1 or m.get("publish") is not True:return None
+    if repo.lower() in FORBIDDEN or not repo.lower().startswith("fw-"):return None
+    if m.get("status") not in ("public","experimental"):return None
+    if not ID.fullmatch(m.get("id","")) or not PKG.fullmatch(m.get("packageName","")) or not HEX.fullmatch(m.get("certificateSha256","")):return None
+    if m["id"] in ("hub","driver") or m["packageName"] in ("nz.co.fordwalls.hub","nz.co.fordwalls.transportercam"):return None
+    if not isinstance(m.get("name"),str) or not m["name"].startswith("FW ") or not 3<len(m["name"])<=100:return None
+    if not isinstance(m.get("description"),str) or not 0<len(m["description"])<=1000:return None
+    icon=m.get("iconPath","")
+    if not isinstance(icon,str) or not ICON.fullmatch(icon):return None
+    return {k:m[k] for k in ("id","name","packageName","status","description","certificateSha256","iconPath")}
+
+def verified_release(repo,app,pin,r,asset,tools,folder):
+    tag=r.get("tag_name","");name=asset.get("name","")
+    if not PART.fullmatch(tag) or not PART.fullmatch(name) or not name.endswith(".apk") or re.search("debug|unsigned|unaligned",name,re.I):return None
+    if asset.get("state")!="uploaded":return None
+    url=f"https://github.com/{OWNER}/{repo}/releases/download/{tag}/{name}"
+    size=asset.get("size",0)
+    if asset.get("browser_download_url")!=url or not isinstance(size,int) or not 0<size<=MAX:return None
+    file=folder/"candidate.apk"
+    try:
+        digest=hashlib.sha256();count=0
+        with request(url,HOSTS) as response,file.open("wb") as out:
+            while block:=response.read(65536):
+                count+=len(block)
+                if count>size:raise ValueError("oversized APK")
+                digest.update(block);out.write(block)
+        h=digest.hexdigest()
+        if count!=size or (asset.get("digest") and asset["digest"]!="sha256:"+h):raise ValueError("APK digest/size mismatch")
+        cert=subprocess.check_output([str(tools/"apksigner"),"verify","--verbose","--print-certs",str(file)],text=True)
+        badging=subprocess.check_output([str(tools/"aapt"),"dump","badging",str(file)],text=True)
+        match=re.search(r"^package: name='([^']+)' versionCode='(\d+)' versionName='([^']*)'",badging,re.M)
+        if not match:raise ValueError("missing APK identity")
+        code=int(match[2]);version=match[3]
+        if not 0<code<2**31 or not 0<len(version)<=100:raise ValueError("invalid version")
+        expected={"versionCode":code,"versionName":version,"certificateSha256":pin}
+        minimum=parse_apk(badging,cert,expected,app["packageName"])
+        return dict(expected,apkUrl=url,sha256=h,sizeBytes=size,minSdk=minimum,notes=(r.get("body") or "")[:3000])
+    finally:
+        file.unlink(missing_ok=True)
+
+def scan(repo,app,pin,tools,folder):
+    releases=api(f"/repos/{OWNER}/{repo}/releases?per_page=12")
+    verified={}
+    for r in releases:
+        if r.get("draft") or (app["status"]=="public" and r.get("prerelease")):continue
+        choices=[a for a in r.get("assets",[]) if a.get("name","").endswith(".apk") and not re.search("debug|unsigned|unaligned",a["name"],re.I)]
+        if len(choices)!=1:continue
+        try:
+            result=verified_release(repo,app,pin,r,choices[0],tools,folder)
+        except (ValueError,subprocess.CalledProcessError,urllib.error.HTTPError) as e:
+            print("Rejected candidate",repo,r.get("tag_name"),type(e).__name__,flush=True);continue
+        if result:
+            code=result["versionCode"]
+            if code in verified and verified[code]["sha256"]!=result["sha256"]:raise ValueError("conflicting signed APK version")
+            verified[code]=result
+            if len(verified)>=3:break
+    return sorted(verified.values(),key=lambda r:r["versionCode"],reverse=True)
+
+def public_repos():
+    found=[]
+    for page in range(1,11):
+        rows=api(f"/users/{OWNER}/repos?type=owner&per_page=100&page={page}")
+        for row in rows:
+            if row.get("private") is False and row.get("fork") is False and not row.get("archived") and row.get("owner",{}).get("login","").lower()==OWNER and row.get("name","").lower().startswith("fw-") and row["name"].lower() not in FORBIDDEN:found.append(row)
+        if len(rows)<100:return found
+    raise ValueError("repository discovery pagination limit exceeded")
+
+def main():
+    p=argparse.ArgumentParser();p.add_argument("--build-tools",type=pathlib.Path,required=True);p.add_argument("--output",type=pathlib.Path,required=True);args=p.parse_args()
+    seed=json.loads((ROOT/"app/src/main/assets/catalogue.json").read_text())
+    reg=json.loads((ROOT/"catalogue/registry.json").read_text())
+    if reg["owner"]!=OWNER:raise ValueError("owner mismatch")
+    apps={a["id"]:a for a in seed["apps"]}
+    existing={r["id"]:r for r in reg["apps"]}
+    existing["hub"]={"id":"hub","repo":"Fw-hubapp","certificateSha256":HUB_PIN,"versionCode":1}
+    apps["hub"]["iconUrl"]="https://raw.githubusercontent.com/sargteapot/Fw-hubapp/e25d50b544a4c9e3d9fd361530060f4d52a0a506/app/src/main/assets/icons/hub.png"
+    with tempfile.TemporaryDirectory() as tmp:
+        folder=pathlib.Path(tmp)
+        for id,row in existing.items():
+            app=apps[id];result=scan(row["repo"],app,row["certificateSha256"],args.build_tools,folder)
+            if not result or result[0]["versionCode"]<row["versionCode"]:raise ValueError("Known app lacks its verified baseline: "+id)
+            app["releases"]=result;print("Verified existing",id,result[0]["versionName"],flush=True)
+        known={r["repo"].lower() for r in existing.values()}
+        # Speedometer can be enabled by adding a verified marker with its existing identity.
+        for row in public_repos():
+            repo=row["name"]
+            if repo.lower() in known:continue
+            m=validate_marker(marker(repo),repo)
+            if m is None:continue
+            id=m["id"];prior=apps.get(id)
+            if prior and (id!="speedometer" or prior["packageName"]!=m["packageName"] or repo.lower()!="fw-speedometer"):raise ValueError("duplicate app ID")
+            if any(a["packageName"]==m["packageName"] and a["id"]!=id for a in apps.values()):raise ValueError("duplicate package")
+            branch=urllib.parse.quote(row["default_branch"],safe="")
+            revision=api(f"/repos/{OWNER}/{repo}/commits/{branch}",2*1024*1024)["sha"]
+            if not re.fullmatch("[a-f0-9]{40}",revision):raise ValueError("invalid icon revision")
+            icon=api(f"/repos/{OWNER}/{repo}/contents/{m['iconPath']}?ref={revision}",2*1024*1024)
+            if icon.get("type")!="file" or not 0<icon.get("size",0)<=1024*1024:raise ValueError("invalid icon")
+            app={k:m[k] for k in ("id","name","packageName","status","description")}
+            app["iconUrl"]=f"https://raw.githubusercontent.com/{OWNER}/{repo}/{revision}/{m['iconPath']}"
+            app["releases"]=scan(repo,app,m["certificateSha256"],args.build_tools,folder)
+            if app["releases"]:apps[id]=app;print("Discovered",id,flush=True)
+    now=int(time.time());seed.update(sequence=now,expiresAt=now+7*86400,apps=[apps["hub"]]+[a for id,a in apps.items() if id!="hub"])
+    args.output.parent.mkdir(parents=True,exist_ok=True);args.output.write_text(json.dumps(seed,ensure_ascii=False,separators=(",",":"))+"\n",encoding="utf-8")
+    print("Verified live catalogue payload, not yet signed",flush=True)
+if __name__=="__main__":main()
