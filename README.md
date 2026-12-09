@@ -11,3 +11,6 @@ Do not touch other repos or the existing website until integrated staging and de
 
 ## First signed alpha
 Dispatch `signed-candidate.yml` on `main` with `publish=true` only after permanent key backup, secret configuration and public fingerprint confirmation. It verifies the real source APKs, packages a verified time-limited snapshot, runs tests and release lint, signs and verifies the APK, checks actual package/version/minimum SDK/certificate and optionally publishes a new prerelease plus SHA-256 file. No live site or existing app is changed. Do not install debug builds as the permanent identity; never generate a replacement key for an existing Hub release. The first signed alpha is not the finished live app store.
+
+## 0.2.0-alpha
+Rounded Falcon Blue dashboard, compact app cards and actions, hidden Hub catalogue card. Hub checks its own public GitHub releases separately, requires its permanent installed signing certificate and the exact signed APK identity, and is appended last to Update All. Other apps still use the verified packaged catalogue. An explicit version-matched release-request file on main can trigger signing and publication; routine pushes only run CI. Device testing remains required.

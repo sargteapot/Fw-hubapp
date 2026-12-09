@@ -21,7 +21,9 @@ final class Installer {
     static File download(Context c,JSONObject app,JSONObject release,Catalogue catalogue) throws Exception {
         String pkg=app.getString("packageName"),status=app.getString("status"),hash=release.getString("sha256"),pin=release.getString("certificateSha256");long code=release.getLong("versionCode"),size=release.getLong("sizeBytes");
         if(release.optInt("minSdk",26)>Build.VERSION.SDK_INT)throw new SecurityException("This release requires a newer Android version");
-        PackageInfo old=installed(c,pkg);if(!Trust.canInstall(old==null?0:version(old),code,catalogue.fresh(),status.equals("public")||status.equals("experimental"),hash,pin))throw new SecurityException("Release is not eligible");
+        boolean self=SelfUpdate.isHub(app);boolean authorised=self?SelfUpdate.eligible(app,release):catalogue.fresh();
+        PackageInfo old=installed(c,pkg);if(self&&(old==null||!SelfUpdate.PIN.equals(cert(old))))throw new SecurityException("Hub signing identity differs");
+        if(!Trust.canInstall(old==null?0:version(old),code,authorised,status.equals("public")||status.equals("experimental"),hash,pin))throw new SecurityException("Release is not eligible");
         if(old!=null&&!cert(old).equals(pin))throw new SecurityException("Installed certificate differs; do not uninstall");
         File dir=new File(c.getCacheDir(),"verified");if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException("Cache unavailable");File file=new File(dir,UUID.randomUUID()+".apk");
         try{
@@ -35,8 +37,8 @@ final class Installer {
             }
             if(!received||!hash.equals(Trust.sha256(file)))throw new SecurityException("APK checksum mismatch");
             PackageInfo info=c.getPackageManager().getPackageArchiveInfo(file.getAbsolutePath(),flags());
-            if(info==null||!pkg.equals(info.packageName)||version(info)!=code||!pin.equals(cert(info))||info.applicationInfo==null||(info.applicationInfo.flags&ApplicationInfo.FLAG_DEBUGGABLE)!=0)throw new SecurityException("APK identity rejected");
-            if(!catalogue.fresh())throw new SecurityException("Catalogue expired during download");return file;
+            if(info==null||!pkg.equals(info.packageName)||version(info)!=code||!release.getString("versionName").equals(info.versionName)||!pin.equals(cert(info))||info.applicationInfo==null||(info.applicationInfo.flags&ApplicationInfo.FLAG_DEBUGGABLE)!=0)throw new SecurityException("APK identity rejected");
+            if(!self&&!catalogue.fresh())throw new SecurityException("Catalogue expired during download");return file;
         }catch(Exception e){file.delete();throw e;}
     }
 }
