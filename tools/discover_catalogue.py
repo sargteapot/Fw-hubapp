@@ -8,7 +8,7 @@ OWNER="sargteapot"
 API="https://api.github.com"
 PKG=re.compile(r"nz\.co\.fordwalls(?:\.[A-Za-z][A-Za-z0-9_]*)+")
 ID=re.compile(r"[a-z0-9-]{1,50}")
-ICON=re.compile(r"[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*\.(?:png|webp)")
+ICON=re.compile(r"[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*\.(?:png|webp|svg)")
 FORBIDDEN={"transport","fw-driver","fw-dispatch","fw-apps","fw-hub","fw-hubapp"}
 HUB_PIN="ecced7c2f0a95939ebb919cd87403dafed2fed91d59f3cf179f0acc9a174e8c2"
 

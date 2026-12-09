@@ -36,6 +36,15 @@
       "versionCode": 15,
       "versionName": "0.1.14-alpha",
       "certificateSha256": "321e6cff9b5627e85a9c229ed40a27c2e9cce901495f883c3a1b1d6ba46fa633"
+    },
+    {
+      "id": "launcher",
+      "repo": "Fw-Launcher",
+      "tag": "v0.2.0-alpha",
+      "asset": "FW-Launcher-2.apk",
+      "versionCode": 2,
+      "versionName": "0.2.0-alpha",
+      "certificateSha256": "57c6f941941c86d88f73b8b01633e8f57be2cf8c1c2a648c88faebed2fb0437c"
     }
   ]
 }

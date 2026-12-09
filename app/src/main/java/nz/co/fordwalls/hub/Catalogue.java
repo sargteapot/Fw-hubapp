@@ -38,7 +38,7 @@ final class Catalogue {
         ByteArrayOutputStream out=new ByteArrayOutputStream(); byte[] b=new byte[8192]; int n;
         while((n=in.read(b))!=-1){ if(out.size()+n>max)throw new IOException("Size limit exceeded");out.write(b,0,n);} return out.toByteArray();
     }
-    static boolean safeIcon(String icon){if(Trust.secureHost(icon,"apps.fordwalls.co.nz"))return true;try{return Trust.secureHost(icon,"raw.githubusercontent.com")&&new java.net.URI(icon).getPath().matches("/sargteapot/[A-Za-z0-9._-]+/[a-f0-9]{40}/[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*\\.(png|webp)");}catch(Exception e){return false;}}
+    static boolean safeIcon(String icon){if(Trust.secureHost(icon,"apps.fordwalls.co.nz"))return true;try{return Trust.secureHost(icon,"raw.githubusercontent.com")&&new java.net.URI(icon).getPath().matches("/sargteapot/[A-Za-z0-9._-]+/[a-f0-9]{40}/[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*\\.(png|webp|svg)");}catch(Exception e){return false;}}
     static void validate(JSONObject o) throws Exception {
         if(o.getInt("schema")!=1 || o.getLong("sequence")<0) throw new IOException("Unsupported catalogue");
         o.getLong("expiresAt"); JSONArray a=o.getJSONArray("apps"); if(a.length()>250)throw new IOException("Too many apps");
