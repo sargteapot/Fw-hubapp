@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -26,17 +27,21 @@ class GuardedRedirect(urllib.request.HTTPRedirectHandler):
     def __init__(self, hosts):
         self.hosts = hosts
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        if not allowed(newurl, self.hosts):
+        if "api.github.com" in self.hosts or not allowed(newurl, self.hosts):
             raise ValueError("untrusted redirect")
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 def request(url, hosts):
     if not allowed(url, hosts):
         raise ValueError("untrusted URL")
+    api = hosts == {"api.github.com"}
+    headers = {"User-Agent":"FW-Hub-catalogue-verifier/1",
+               "Accept":"application/vnd.github+json" if api else "application/octet-stream"}
+    # Read-only Actions token is only used for API metadata; never sent to APK hosts.
+    if api and os.environ.get("FW_CATALOGUE_API_TOKEN"):
+        headers["Authorization"] = "Bearer " + os.environ["FW_CATALOGUE_API_TOKEN"]
     return urllib.request.build_opener(GuardedRedirect(hosts)).open(
-        urllib.request.Request(url, headers={"User-Agent":"FW-Hub-catalogue-verifier/1",
-                                             "Accept":"application/vnd.github+json" if "api.github.com" in hosts else "application/octet-stream"}),
-        timeout=45)
+        urllib.request.Request(url, headers=headers), timeout=45)
 
 def parse_apk(badging, certs, expected, package):
     match = re.search(r"^package: name='([^']+)' versionCode='(\d+)' versionName='([^']*)'", badging, re.M)

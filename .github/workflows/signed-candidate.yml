@@ -54,6 +54,8 @@ jobs:
           set -euo pipefail
           [[ -n "$KS_B64" && -n "$KS_PASS" && -n "$KEY_PASS" && -n "$ALIAS" && "$EXPECTED_CERT" =~ ^[a-f0-9]{64}$ ]] || { echo "::error::Permanent signing inputs or certificate pin missing"; exit 1; }
       - name: Verify real public APKs and build candidate
+        env:
+          FW_CATALOGUE_API_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           bash tools/test.sh

@@ -27,7 +27,9 @@ jobs:
         with:
           packages: 'platform-tools build-tools;35.0.0'
       - run: python3 tools/test_catalogue.py
-      - run: python3 tools/verify_catalogue.py --build-tools "$ANDROID_HOME/build-tools/35.0.0" --output staging/catalogue.json
+      - env:
+          FW_CATALOGUE_API_TOKEN: ${{ github.token }}
+        run: python3 tools/verify_catalogue.py --build-tools "$ANDROID_HOME/build-tools/35.0.0" --output staging/catalogue.json
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
