@@ -20,3 +20,6 @@ Approved public app identities come from the permanently signed bootstrap. The a
 
 ## 0.4.1-alpha
 Check Updates and Update All check approved repositories directly in addition to the hourly advisory index. Direct candidates are limited to exact previously pinned repository, package and signing identity, unambiguous version-code filenames and digests. Android verifies the actual APK version and signer before installation; failed queries do not extend other apps' expiry. New app enrolment still needs a signed catalogue. No new key required for existing app checks.
+
+## Feedback (0.4.3-alpha)
+More > Feedback on any app, or Settings > Send Hub feedback. Select report type and enter description; Open email creates a draft addressed to the published Ford Walls contact (jesse@fordwalls.co.nz). The user reviews and sends it using their existing email client, optionally attaching screenshots there. No FW login, backend, automatic submission or delivery tracking. Device model and Android version are included only by explicit opt-in. Copy report works without an email client. Never include credentials or customer information.
