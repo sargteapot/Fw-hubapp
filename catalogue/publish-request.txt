@@ -1,0 +1,1 @@
+Refresh verified public catalogue for Fleet 0.12-alpha and Fuel 0.17-alpha
