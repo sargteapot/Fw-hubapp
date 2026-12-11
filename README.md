@@ -37,3 +37,6 @@ Fleet uses Fw-downloadable with isolated fleet-v<versionName> tags and FW-Fleet-
 
 ## FW Fleet enrolment (0.4.7-alpha)
 Owner published signed experimental Fleet 0.7-alpha in Fw-downloadable, fleet-v0.7-alpha tag, exact FW-Fleet-7.apk. Registry pins owner-confirmed permanent certificate and package. Existing Hub release workflow independently verifies real public APK bytes, package/version, non-debuggable flag and signer before embedding trusted bootstrap and signing/publishing Hub. Official Fleet icon is extracted from the verified APK when its expected PNG entry is present, otherwise installed app artwork fallback. No unverified identity, Collections listing, or private source disclosure. Device install/upgrade testing pending.
+
+## Current handover — 2026-12-12
+See [current handover](docs/HANDOVER.md) for activated live catalogue and latest signed release. Play Protect appeal and developer verification are **deferred by owner**. See [saved appeal and audit evidence](docs/PLAY-PROTECT.md). Do not submit, register or pay until explicitly requested.
