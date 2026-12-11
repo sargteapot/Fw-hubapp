@@ -21,3 +21,6 @@ Example marker (replace every placeholder with independently verified facts):
 Include an actual PNG or WebP icon in the repo, use one unambiguous signed APK asset per release, and increment Android versionCode. Production distribution verifies the APK bytes, package identity, version, signer and debug flag; restricted/discontinued products must not carry public APKs. Use this convention on each future app as part of its first release, not a separate website edit.
 
 Discovery preflight is read-only. The live signed publication workflow and consumers must be enabled and tested separately. Existing apps have independent signer pins in the Hub registry; the Speedometer marker requires its independently verified certificate. This document does not authorize publishing any private app.
+
+## Activated workflow
+The signed publisher is activated. Public owner-controlled FW repositories with a valid marker and verified APKs are discovered on the hourly scan; for private source with explicitly public binary distribution, add an approved per-app registry entry and catalogue metadata in this repository, not a Hub release request. Registry changes trigger signed publication immediately. Hub 0.5.0-alpha and newer consume the signed feed. Do not publish restricted apps or private source. No Hub rebuild is needed for catalogue-only changes.

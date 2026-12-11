@@ -5,7 +5,7 @@ on:
     - cron: '17 * * * *'
   push:
     branches: [main]
-    paths: ['catalogue/public-key.der.b64','catalogue/publish-request.txt']
+    paths: ['catalogue/public-key.der.b64','catalogue/publish-request.txt','catalogue/registry.json','app/src/main/assets/catalogue.json','tools/discover_catalogue.py','tools/verify_catalogue.py','.github/workflows/publish-catalogue.yml']
 permissions:
   contents: read
 concurrency:

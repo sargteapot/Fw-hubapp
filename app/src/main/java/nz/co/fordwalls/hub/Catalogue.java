@@ -72,7 +72,7 @@ final class Catalogue {
         if(trusted && !bundled && next.getLong("sequence")==data.getLong("sequence") && !next.toString().equals(data.toString()))throw new SecurityException("Conflicting catalogue sequence");
         if(persist&&next.getLong("expiresAt")<=System.currentTimeMillis()/1000L)throw new SecurityException("Catalogue expired");
         if(persist){FileOutputStream out=cache.startWrite();try{out.write(bytes);cache.finishWrite(out);}catch(Exception e){cache.failWrite(out);throw e;}}
-        data=next;trusted=true;bundled=false;
+        data=next;trusted=true;bundled=false;directOffers.clear();directChecked.clear();historicalOffers.clear();historicalChecked.clear();
     }
     // The unsigned HTTPS index is only advisory for identities already authenticated
     // by the permanently signed Hub APK. It cannot add apps or change their signer.
@@ -121,7 +121,7 @@ final class Catalogue {
         data=next;trusted=true;bundled=false;pinnedFeed=true;
     }
     synchronized boolean authorised(JSONObject app,JSONObject r){
-        if(!channelAllows(r))return false;
+        if(!channelAllows(r)||!isApprovedIdentity(app)||(!PUBLIC_KEY.isEmpty()&&!fresh()))return false;
         if(fresh()){JSONArray apps=data.optJSONArray("apps");for(int i=0;i<apps.length();i++){JSONObject a=apps.optJSONObject(i);if(!a.optString("packageName").equals(app.optString("packageName")))continue;JSONArray rs=a.optJSONArray("releases");for(int j=0;j<rs.length();j++)if(rs.optJSONObject(j).toString().equals(r.toString()))return true;}}
         String pkg=app.optString("packageName");JSONObject offer=directOffers.get(pkg);Long checked=directChecked.get(pkg);
         if(offer!=null&&checked!=null&&android.os.SystemClock.elapsedRealtime()-checked<=3600000&&offer.toString().equals(r.toString()))return true;
@@ -157,11 +157,12 @@ final class Catalogue {
     }
     synchronized JSONObject latest(JSONObject app){JSONObject current=null;JSONArray releases=app.optJSONArray("releases");for(int i=0;i<releases.length();i++){JSONObject r=releases.optJSONObject(i);if(channelAllows(r)&&r.optInt("minSdk",26)<=android.os.Build.VERSION.SDK_INT){current=r;break;}}JSONObject direct=directOffers.get(app.optString("packageName"));if(direct!=null&&direct.optInt("minSdk",26)<=android.os.Build.VERSION.SDK_INT&&authorised(app,direct)&&(current==null||direct.optLong("versionCode")>=current.optLong("versionCode")))return direct;return current;}
     void refreshDirect() {
-        if(baseline==null||!PUBLIC_KEY.isEmpty())return;
-        JSONArray apps=baseline.optJSONArray("apps");int ok=0,failed=0;
+        JSONObject source=PUBLIC_KEY.isEmpty()?baseline:(fresh()?data:null);
+        if(source==null)return;
+        JSONArray apps=source.optJSONArray("apps");int ok=0,failed=0;
         for(int i=0;i<apps.length();i++){
             JSONObject a=apps.optJSONObject(i),pin=a.optJSONArray("releases").optJSONObject(0);String pkg=a.optString("packageName");
-            if(pin==null||SelfUpdate.isHub(a))continue;
+            if(pin==null||SelfUpdate.isHub(a)||!isApprovedIdentity(a))continue;
             JSONObject previous=null;
             synchronized(this){JSONArray current=data.optJSONArray("apps");for(int j=0;j<current.length();j++){JSONObject x=current.optJSONObject(j);if(pkg.equals(x.optString("packageName")))previous=latest(x);}JSONObject d=directOffers.get(pkg);if(d!=null&&(previous==null||d.optLong("versionCode")>previous.optLong("versionCode")))previous=d;}
             try{JSONObject offer=ReleaseCheck.check(a,pin,previous,includeAlpha);if(offer==null){failed++;continue;}synchronized(this){directOffers.put(pkg,offer);directChecked.put(pkg,android.os.SystemClock.elapsedRealtime());}ok++;}catch(Exception e){failed++;}
