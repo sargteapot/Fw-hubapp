@@ -23,6 +23,8 @@ final class ReleaseCheck {
     private static JSONArray scan(JSONObject app,JSONObject pinned,JSONObject previous,boolean includeAlpha,boolean historical) throws Exception {
         String repo=Catalogue.releaseRepo(pinned),prefix=prefix(pinned);
         boolean speedometer="Fw-Speedometer".equals(repo)&&"nz.co.fordwalls.speedometer".equals(app.optString("packageName"));
+        boolean fleet=ReleaseChannel.fleetChannel(repo,app.optString("packageName"));
+        if("Fw-downloadable".equals(repo)&&(!fleet||!"FW-Fleet-".equals(prefix)))return new JSONArray();
         if(prefix==null&&!speedometer)return new JSONArray();
         String base="https://github.com/sargteapot/"+repo+"/releases/download/";
         JSONArray list=new JSONArray(new String(SelfUpdate.get("https://api.github.com/repos/sargteapot/"+repo+"/releases?per_page="+(historical?100:12),true,historical?4*1024*1024:1024*1024),StandardCharsets.UTF_8));
@@ -30,7 +32,8 @@ final class ReleaseCheck {
         java.util.TreeMap<Long,JSONObject> found=new java.util.TreeMap<>(java.util.Collections.reverseOrder());
         for(int i=0;i<list.length();i++){
             JSONObject release=list.getJSONObject(i);String tag=release.optString("tag_name");
-            if(release.optBoolean("draft")||!ReleaseChannel.validTag(tag)||!ReleaseChannel.allows(includeAlpha,tag.substring(1),release.has("prerelease")&&!release.optBoolean("prerelease",true)))continue;
+            String version=ReleaseChannel.versionFor(repo,app.optString("packageName"),tag);
+            if(release.optBoolean("draft")||version==null||!ReleaseChannel.allows(includeAlpha,version,release.has("prerelease")&&!release.optBoolean("prerelease",true)))continue;
             JSONArray assets=release.optJSONArray("assets");if(assets==null)continue;
             for(int j=0;j<assets.length();j++){
                 JSONObject asset=assets.getJSONObject(j);String name=asset.optString("name");
@@ -49,7 +52,7 @@ final class ReleaseCheck {
                 if(code==pinned.getLong("versionCode")&&!hash.equals(pinned.getString("sha256")))throw new SecurityException("Pinned release changed");
                 if(previous!=null&&code==previous.getLong("versionCode")&&!hash.equals(previous.getString("sha256")))throw new SecurityException("Release changed without version bump");
                 JSONObject existing=found.get(code);if(existing!=null&&!hash.equals(existing.getString("sha256")))throw new SecurityException("Conflicting release version");
-                if(existing==null)found.put(code,new JSONObject().put("versionCode",code).put("versionName",tag.substring(1)).put("prerelease",release.optBoolean("prerelease",true)).put("apkUrl",url).put("sha256",hash).put("certificateSha256",pinned.getString("certificateSha256")).put("sizeBytes",size).put("minSdk",pinned.optInt("minSdk",26)).put("notes",release.optString("body","").substring(0,Math.min(3000,release.optString("body","").length()))));
+                if(existing==null)found.put(code,new JSONObject().put("versionCode",code).put("versionName",version).put("prerelease",release.optBoolean("prerelease",true)).put("apkUrl",url).put("sha256",hash).put("certificateSha256",pinned.getString("certificateSha256")).put("sizeBytes",size).put("minSdk",pinned.optInt("minSdk",26)).put("notes",release.optString("body","").substring(0,Math.min(3000,release.optString("body","").length()))));
             }
         }
         return new JSONArray(found.values());

@@ -9,7 +9,7 @@ API="https://api.github.com"
 PKG=re.compile(r"nz\.co\.fordwalls(?:\.[A-Za-z][A-Za-z0-9_]*)+")
 ID=re.compile(r"[a-z0-9-]{1,50}")
 ICON=re.compile(r"[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*\.(?:png|webp|svg)")
-FORBIDDEN={"transport","fw-driver","fw-dispatch","fw-apps","fw-hub","fw-hubapp"}
+FORBIDDEN={"transport","fw-driver","fw-dispatch","fw-apps","fw-hub","fw-hubapp","fw-downloadable"}
 HUB_PIN="ecced7c2f0a95939ebb919cd87403dafed2fed91d59f3cf179f0acc9a174e8c2"
 
 def api(path,max_bytes=4*1024*1024):
@@ -60,6 +60,7 @@ def verified_release(repo,app,pin,r,asset,tools,folder):
         match=re.search(r"^package: name='([^']+)' versionCode='(\d+)' versionName='([^']*)'",badging,re.M)
         if not match:raise ValueError("missing APK identity")
         code=int(match[2]);version=match[3]
+        if repo.lower()=="fw-downloadable" and (tag!="fleet-v"+version or name!=f"FW-Fleet-{code}.apk"):raise ValueError("Fleet release channel mismatch")
         if not 0<code<2**31 or not 0<len(version)<=100:raise ValueError("invalid version")
         expected={"versionCode":code,"versionName":version,"certificateSha256":pin}
         minimum=parse_apk(badging,cert,expected,app["packageName"])
@@ -74,6 +75,14 @@ def keep_channels(releases):
     if stable and stable not in selected:selected.append(stable)
     return selected
 
+def eligible_assets(repo,app,release):
+    assets=[a for a in release.get("assets",[]) if a.get("name","").endswith(".apk") and not re.search("debug|unsigned|unaligned",a["name"],re.I)]
+    if repo.lower()!="fw-downloadable":return assets
+    # Shared binary repo is explicitly registered per app, never auto-discovered.
+    if app.get("packageName")!="nz.co.fordwalls.fwfleet":return []
+    if not re.fullmatch(r"fleet-v[0-9]+(?:\.[0-9]+){1,3}(?:-[A-Za-z0-9.-]+)?",release.get("tag_name","")):return []
+    return [a for a in assets if re.fullmatch(r"FW-Fleet-[1-9][0-9]{0,8}\.apk",a["name"])]
+
 def scan(repo,app,pin,tools,folder,baseline=None):
     releases=api(f"/repos/{OWNER}/{repo}/releases?per_page=12")
     verified={}
@@ -82,7 +91,7 @@ def scan(repo,app,pin,tools,folder,baseline=None):
         verified[exact["versionCode"]]=exact
     for r in releases:
         if r.get("draft"):continue
-        choices=[a for a in r.get("assets",[]) if a.get("name","").endswith(".apk") and not re.search("debug|unsigned|unaligned",a["name"],re.I)]
+        choices=eligible_assets(repo,app,r)
         if len(choices)>8:raise ValueError("too many candidate APKs")
         for asset in choices:
             try:
