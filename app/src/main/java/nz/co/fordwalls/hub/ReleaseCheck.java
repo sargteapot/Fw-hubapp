@@ -23,16 +23,23 @@ final class ReleaseCheck {
     private static JSONArray scan(JSONObject app,JSONObject pinned,JSONObject previous,boolean includeAlpha,boolean historical) throws Exception {
         String repo=Catalogue.releaseRepo(pinned),prefix=prefix(pinned);
         boolean speedometer="Fw-Speedometer".equals(repo)&&"nz.co.fordwalls.speedometer".equals(app.optString("packageName"));
-        boolean fleet=ReleaseChannel.fleetChannel(repo,app.optString("packageName"));
-        if("Fw-downloadable".equals(repo)&&(!fleet||!"FW-Fleet-".equals(prefix)))return new JSONArray();
+        boolean shared="Fw-downloadable".equals(repo);
+        String channel=app.optString("id");
+        if(shared){
+            String path=new java.net.URI(pinned.getString("apkUrl")).getPath();
+            String[] parts=path.split("/");
+            String tag=parts[parts.length-2];
+            String baseline=ReleaseChannel.sharedVersion(channel,tag);
+            if(prefix==null||!prefix.startsWith("FW-")||baseline==null||!baseline.equals(pinned.optString("versionName")))return new JSONArray();
+        }
         if(prefix==null&&!speedometer)return new JSONArray();
         String base="https://github.com/sargteapot/"+repo+"/releases/download/";
-        JSONArray list=new JSONArray(new String(SelfUpdate.get("https://api.github.com/repos/sargteapot/"+repo+"/releases?per_page="+(historical?100:12),true,historical?4*1024*1024:1024*1024),StandardCharsets.UTF_8));
+        JSONArray list=new JSONArray(new String(SelfUpdate.get("https://api.github.com/repos/sargteapot/"+repo+"/releases?per_page="+(historical||shared?100:12),true,historical||shared?4*1024*1024:1024*1024),StandardCharsets.UTF_8));
         long minimum=historical?0:Math.max(includeAlpha?pinned.getLong("versionCode"):0,previous==null?0:previous.getLong("versionCode"));
         java.util.TreeMap<Long,JSONObject> found=new java.util.TreeMap<>(java.util.Collections.reverseOrder());
         for(int i=0;i<list.length();i++){
             JSONObject release=list.getJSONObject(i);String tag=release.optString("tag_name");
-            String version=ReleaseChannel.versionFor(repo,app.optString("packageName"),tag);
+            String version=shared?ReleaseChannel.sharedVersion(channel,tag):ReleaseChannel.versionFor(repo,app.optString("packageName"),tag);
             if(release.optBoolean("draft")||version==null||!ReleaseChannel.allows(includeAlpha,version,release.has("prerelease")&&!release.optBoolean("prerelease",true)))continue;
             JSONArray assets=release.optJSONArray("assets");if(assets==null)continue;
             for(int j=0;j<assets.length();j++){

@@ -38,7 +38,7 @@ def validate_marker(m,repo):
     if not isinstance(icon,str) or not ICON.fullmatch(icon):return None
     return {k:m[k] for k in ("id","name","packageName","status","description","certificateSha256","iconPath")}
 
-def verified_release(repo,app,pin,r,asset,tools,folder):
+def verified_release(repo,app,pin,r,asset,tools,folder,baseline=None):
     tag=r.get("tag_name","");name=asset.get("name","")
     if not PART.fullmatch(tag) or not PART.fullmatch(name) or not name.endswith(".apk") or re.search("debug|unsigned|unaligned",name,re.I):return None
     if asset.get("state")!="uploaded":return None
@@ -60,7 +60,9 @@ def verified_release(repo,app,pin,r,asset,tools,folder):
         match=re.search(r"^package: name='([^']+)' versionCode='(\d+)' versionName='([^']*)'",badging,re.M)
         if not match:raise ValueError("missing APK identity")
         code=int(match[2]);version=match[3]
-        if repo.lower()=="fw-downloadable" and (tag!="fleet-v"+version or name!=f"FW-Fleet-{code}.apk"):raise ValueError("Fleet release channel mismatch")
+        if repo.lower()=="fw-downloadable":
+            channel,prefix=shared_channel(app,baseline)
+            if tag!=channel+"-v"+version or name!=f"{prefix}-{code}.apk":raise ValueError("Shared release channel mismatch")
         if not 0<code<2**31 or not 0<len(version)<=100:raise ValueError("invalid version")
         expected={"versionCode":code,"versionName":version,"certificateSha256":pin}
         minimum=parse_apk(badging,cert,expected,app["packageName"])
@@ -75,27 +77,46 @@ def keep_channels(releases):
     if stable and stable not in selected:selected.append(stable)
     return selected
 
-def eligible_assets(repo,app,release):
+def shared_channel(app,baseline):
+    # Only explicit, independently verified registry baselines authorize shared assets.
+    if not baseline or baseline.get("repo")!="Fw-downloadable" or baseline.get("id")!=app.get("id"):raise ValueError("Unregistered shared channel")
+    channel=app["id"]
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,49}",channel) or channel in ("collections","driver","dispatch","vault","hub"):raise ValueError("Restricted shared channel")
+    if not PKG.fullmatch(app.get("packageName","")) or app.get("status") not in ("public","experimental"):raise ValueError("Invalid shared app")
+    code=baseline["versionCode"];version=baseline["versionName"]
+    m=re.fullmatch(r"(FW-[A-Za-z0-9-]+)-([1-9][0-9]{0,8})\.apk",baseline["asset"])
+    if not m or int(m[2])!=code or baseline["tag"]!=channel+"-v"+version:raise ValueError("Invalid shared baseline")
+    return channel,m[1]
+
+def eligible_assets(repo,app,release,baseline=None):
     assets=[a for a in release.get("assets",[]) if a.get("name","").endswith(".apk") and not re.search("debug|unsigned|unaligned",a["name"],re.I)]
     if repo.lower()!="fw-downloadable":return assets
-    # Shared binary repo is explicitly registered per app, never auto-discovered.
-    if app.get("packageName")!="nz.co.fordwalls.fwfleet":return []
-    if not re.fullmatch(r"fleet-v[0-9]+(?:\.[0-9]+){1,3}(?:-[A-Za-z0-9.-]+)?",release.get("tag_name","")):return []
-    return [a for a in assets if re.fullmatch(r"FW-Fleet-[1-9][0-9]{0,8}\.apk",a["name"])]
+    try:channel,prefix=shared_channel(app,baseline)
+    except ValueError:return []
+    if not re.fullmatch(re.escape(channel)+r"-v[0-9]+(?:\.[0-9]+){1,3}(?:-[A-Za-z0-9.-]+)?",release.get("tag_name","")):return []
+    return [a for a in assets if re.fullmatch(re.escape(prefix)+r"-[1-9][0-9]{0,8}\.apk",a["name"])]
 
 def scan(repo,app,pin,tools,folder,baseline=None):
-    releases=api(f"/repos/{OWNER}/{repo}/releases?per_page=12")
+    if repo.lower()=="fw-downloadable":
+        shared_channel(app,baseline)
+        releases=[]
+        for page in range(1,6):
+            rows=api(f"/repos/{OWNER}/{repo}/releases?per_page=100&page={page}")
+            releases.extend(r for r in rows if eligible_assets(repo,app,r,baseline))
+            if len(rows)<100 or len(releases)>=12:break
+        releases=releases[:12]
+    else:releases=api(f"/repos/{OWNER}/{repo}/releases?per_page=12")
     verified={}
     if baseline and "tag" in baseline:
         exact=verify(baseline,app,OWNER,tools,folder)
         verified[exact["versionCode"]]=exact
     for r in releases:
         if r.get("draft"):continue
-        choices=eligible_assets(repo,app,r)
+        choices=eligible_assets(repo,app,r,baseline)
         if len(choices)>8:raise ValueError("too many candidate APKs")
         for asset in choices:
             try:
-                result=verified_release(repo,app,pin,r,asset,tools,folder)
+                result=verified_release(repo,app,pin,r,asset,tools,folder,baseline)
             except (ValueError,subprocess.CalledProcessError,urllib.error.HTTPError) as e:
                 print("Rejected candidate",repo,r.get("tag_name"),asset.get("name"),type(e).__name__,flush=True);continue
             if result:

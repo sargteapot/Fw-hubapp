@@ -10,9 +10,15 @@ class Discovery(unittest.TestCase):
             self.assertIsNone(validate_marker(m,repo))
         self.assertIsNone(validate_marker(None,"Fw-Example"))
     def test_shared_isolation(self):
-        app={"packageName":"nz.co.fordwalls.fwfleet"}
-        release={"tag_name":"fleet-v0.7-alpha","assets":[{"name":"FW-Fleet-7.apk"},{"name":"FW-Collections-21.apk"},{"name":"FW-Fleet-debug.apk"}]}
-        self.assertEqual(eligible_assets("Fw-downloadable",app,release),[{"name":"FW-Fleet-7.apk"}])
-        self.assertEqual(eligible_assets("Fw-downloadable",app,dict(release,tag_name="collections-updates")),[])
-        self.assertEqual(eligible_assets("Fw-downloadable",{"packageName":"nz.co.fordwalls.collections"},release),[])
+        app={"id":"fleet","packageName":"nz.co.fordwalls.fwfleet","status":"experimental"}
+        baseline=dict(id="fleet",repo="Fw-downloadable",tag="fleet-v0.7-alpha",asset="FW-Fleet-7.apk",versionCode=7,versionName="0.7-alpha")
+        release={"tag_name":"fleet-v0.12-alpha","assets":[{"name":"FW-Fleet-12.apk"},{"name":"FW-Collections-21.apk"},{"name":"FW-Fleet-debug.apk"}]}
+        self.assertEqual(eligible_assets("Fw-downloadable",app,release,baseline),[{"name":"FW-Fleet-12.apk"}])
+        self.assertEqual(eligible_assets("Fw-downloadable",app,dict(release,tag_name="collections-updates"),baseline),[])
+        self.assertEqual(eligible_assets("Fw-downloadable",app,release),[])
+        self.assertEqual(eligible_assets("Fw-downloadable",dict(app,id="other"),release,baseline),[])
+        example=dict(id="example",packageName="nz.co.fordwalls.example",status="public")
+        b=dict(id="example",repo="Fw-downloadable",tag="example-v1.0",asset="FW-Example-1.apk",versionCode=1,versionName="1.0")
+        self.assertEqual(eligible_assets("Fw-downloadable",example,dict(tag_name="example-v1.1",assets=[{"name":"FW-Example-2.apk"},{"name":"FW-Fleet-2.apk"}]),b),[{"name":"FW-Example-2.apk"}])
+        self.assertEqual(eligible_assets("Fw-downloadable",dict(example,status="restricted"),dict(tag_name="example-v1.1",assets=[{"name":"FW-Example-2.apk"}]),b),[])
 if __name__=="__main__":unittest.main()

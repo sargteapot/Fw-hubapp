@@ -18,6 +18,11 @@ final class ReleaseChannel {
         }
         return validTag(tag)?tag.substring(1):null;
     }
+    static String sharedVersion(String channel,String tag){
+        if(channel==null||!channel.matches("[a-z0-9][a-z0-9-]{0,49}")||java.util.Arrays.asList("collections","driver","dispatch","vault","hub").contains(channel)||tag==null||!tag.startsWith(channel+"-"))return null;
+        String normal=tag.substring(channel.length()+1);
+        return validTag(normal)?normal.substring(1):null;
+    }
     static boolean validTag(String tag){
         return tag!=null&&tag.matches("v[0-9]+(?:\\.[0-9]+){1,3}(?:-[A-Za-z0-9.-]+)?");
     }
