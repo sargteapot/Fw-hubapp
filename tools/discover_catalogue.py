@@ -112,7 +112,7 @@ def main():
     apps={a["id"]:a for a in seed["apps"]}
     existing={r["id"]:r for r in reg["apps"]}
     existing["hub"]={"id":"hub","repo":"Fw-hubapp","certificateSha256":HUB_PIN,"versionCode":1}
-    apps["hub"]["iconUrl"]="https://raw.githubusercontent.com/sargteapot/Fw-hubapp/e25d50b544a4c9e3d9fd361530060f4d52a0a506/app/src/main/assets/icons/hub.png"
+    apps["hub"]["iconUrl"]="https://raw.githubusercontent.com/sargteapot/Fw-hubapp/477c8e22388803f4ea47001782a5f08c6fc066e9/app/src/main/assets/icons/hub.webp"
     with tempfile.TemporaryDirectory() as tmp:
         folder=pathlib.Path(tmp)
         for id,row in existing.items():
