@@ -53,16 +53,21 @@ jobs:
         run: |
           set -euo pipefail
           [[ -n "$KS_B64" && -n "$KS_PASS" && -n "$KEY_PASS" && -n "$ALIAS" && "$EXPECTED_CERT" =~ ^[a-f0-9]{64}$ ]] || { echo "::error::Permanent signing inputs or certificate pin missing"; exit 1; }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify current signed live catalogue
+        run: |
+          set -euo pipefail
+          test -s catalogue/public-key.der.b64
+          curl --proto '=https' -fsS --max-time 30 https://raw.githubusercontent.com/sargteapot/Fw-hubapp/catalogue-live/catalogue-signed.json -o "$RUNNER_TEMP/live-catalogue.json"
+          node tools/check-live-catalogue.cjs "$RUNNER_TEMP/live-catalogue.json"
       - name: Verify real public APKs and build candidate
         env:
           FW_CATALOGUE_API_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           bash tools/test.sh
-          if [ -s catalogue/public-key.der.b64 ]; then
-            curl --proto '=https' -fsS --max-time 30 https://raw.githubusercontent.com/sargteapot/Fw-hubapp/catalogue-live/catalogue-signed.json -o "$RUNNER_TEMP/live-catalogue.json"
-            node tools/check-live-catalogue.cjs "$RUNNER_TEMP/live-catalogue.json"
-          fi
           python3 tools/test_catalogue.py
           python3 tools/test_discovery.py
           python3 tools/verify_catalogue.py --build-tools "$ANDROID_HOME/build-tools/35.0.0" --output app/src/release/assets/verified-catalogue.json --icon-dir app/src/release/assets/icons
