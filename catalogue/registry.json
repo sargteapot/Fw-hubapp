@@ -54,6 +54,15 @@
       "versionCode": 10,
       "versionName": "0.10-alpha",
       "certificateSha256": "71d5041f630e4caef19207dee791bc7ea13059e1a9a548e862b3ad80298f8b9c"
+    },
+    {
+      "id": "fleet",
+      "repo": "Fw-downloadable",
+      "tag": "fleet-v0.7-alpha",
+      "asset": "FW-Fleet-7.apk",
+      "versionCode": 7,
+      "versionName": "0.7-alpha",
+      "certificateSha256": "26ec57942a7cf4abfb53cb2893582e9c5dfefb8ade426fb489577c5fc7d45f48"
     }
   ]
 }

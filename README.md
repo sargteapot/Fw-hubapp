@@ -33,3 +33,7 @@ More > Choose version / downgrade fetches up to 100 recent published release rec
 
 ## Shared APK-only distribution preparation
 Fleet uses Fw-downloadable with isolated fleet-v<versionName> tags and FW-Fleet-<versionCode>.apk assets. The shared repository is excluded from automatic marker discovery; only explicit registry entries are eligible. Server verification and Android direct checks filter Fleet's exact package, tag namespace and asset prefix; actual APK package/version/signer checks remain mandatory. No Fleet baseline is registered until a verified public signed binary exists. Existing clients need a new permanently signed Hub bootstrap including the verified baseline, or an authenticated signed catalogue. Collections remains excluded from Hub listing. No release publication in this change.
+
+
+## FW Fleet enrolment (0.4.7-alpha)
+Owner published signed experimental Fleet 0.7-alpha in Fw-downloadable, fleet-v0.7-alpha tag, exact FW-Fleet-7.apk. Registry pins owner-confirmed permanent certificate and package. Existing Hub release workflow independently verifies real public APK bytes, package/version, non-debuggable flag and signer before embedding trusted bootstrap and signing/publishing Hub. Official Fleet icon is extracted from the verified APK when its expected PNG entry is present, otherwise installed app artwork fallback. No unverified identity, Collections listing, or private source disclosure. Device install/upgrade testing pending.

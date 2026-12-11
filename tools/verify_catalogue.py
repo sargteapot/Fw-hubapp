@@ -11,6 +11,7 @@ import tempfile
 import time
 import urllib.parse
 import urllib.request
+import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 MAX = 250 * 1024 * 1024
@@ -55,7 +56,7 @@ def parse_apk(badging, certs, expected, package):
     sdk = re.search(r"^sdkVersion:'(\d+)'", badging, re.M)
     return int(sdk[1]) if sdk else 1
 
-def verify(row, app, owner, tools, tmp):
+def verify(row, app, owner, tools, tmp, icon_dir=None):
     if any(not PART.fullmatch(row[k]) for k in ("repo", "tag", "asset")) or not HEX.fullmatch(row["certificateSha256"]):
         raise ValueError("invalid registry")
     if not row["asset"].endswith(".apk") or re.search("debug|unsigned|unaligned", row["asset"], re.I):
@@ -95,6 +96,15 @@ def verify(row, app, owner, tools, tmp):
     certs = subprocess.check_output([str(tools/"apksigner"), "verify", "--verbose", "--print-certs", str(apk)], text=True)
     badging = subprocess.check_output([str(tools/"aapt"), "dump", "badging", str(apk)], text=True)
     minimum = parse_apk(badging, certs, row, app["packageName"])
+    if row["id"] == "fleet" and icon_dir is not None:
+        # Official artwork from the independently verified signed APK, not private source.
+        with zipfile.ZipFile(apk) as archive:
+            candidates = [i for i in archive.infolist() if re.fullmatch(r"res/drawable-nodpi(?:-v[0-9]+)?/fw_fleet\.png", i.filename)]
+            if len(candidates)==1 and 0<candidates[0].file_size<=3*1024*1024:
+                icon=archive.read(candidates[0])
+                if icon.startswith(b"\x89PNG\r\n\x1a\n"):
+                    icon_dir.mkdir(parents=True,exist_ok=True)
+                    (icon_dir/"fleet.png").write_bytes(icon)
     apk.unlink()
     return {"versionCode":row["versionCode"],"versionName":row["versionName"],"apkUrl":url,
             "sha256":hashval,"certificateSha256":row["certificateSha256"],"sizeBytes":count,
@@ -104,6 +114,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--build-tools", type=pathlib.Path, required=True)
     parser.add_argument("--output", type=pathlib.Path, required=True)
+    parser.add_argument("--icon-dir", type=pathlib.Path)
     args = parser.parse_args()
     seed = json.loads((ROOT/"app/src/main/assets/catalogue.json").read_text())
     reg = json.loads((ROOT/"catalogue/registry.json").read_text())
@@ -117,7 +128,7 @@ def main():
                 raise ValueError("duplicate or unknown registry ID")
             seen.add(row["id"])
             app = apps[row["id"]]
-            app["releases"] = [verify(row, app, reg["owner"], args.build_tools, pathlib.Path(folder))]
+            app["releases"] = [verify(row, app, reg["owner"], args.build_tools, pathlib.Path(folder), args.icon_dir)]
             print("Verified", app["name"], row["versionName"], flush=True)
     # Sequence must be monotonic on promotion; staging is deliberately not actionable.
     seed["sequence"] = int(time.time())
