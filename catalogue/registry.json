@@ -63,6 +63,15 @@
       "versionCode": 7,
       "versionName": "0.7-alpha",
       "certificateSha256": "26ec57942a7cf4abfb53cb2893582e9c5dfefb8ade426fb489577c5fc7d45f48"
+    },
+    {
+      "id": "stock",
+      "repo": "Fw-downloadable",
+      "tag": "stock-v0.1.0-alpha",
+      "asset": "FW-Stock-1.apk",
+      "versionCode": 1,
+      "versionName": "0.1.0-alpha",
+      "certificateSha256": "d5bea79d0076616727012c365f3085b2aefb8cfc7b96726b728173e8dbae259f"
     }
   ]
 }
