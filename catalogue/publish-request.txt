@@ -1,1 +1,1 @@
-Refresh verified public catalogue for FW Stock 0.2.1-alpha scanner update; public APK available. Preserve all other app entries and independently verify each release.
+Refresh verified public catalogue for FW Spend v0.8-alpha (code 8) and FW Fuel v0.26-alpha (code 26), including any other independently verified new public releases. Preserve approved app identities, signing keys and verification gates.
