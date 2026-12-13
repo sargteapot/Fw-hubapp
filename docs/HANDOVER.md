@@ -6,3 +6,6 @@ Google Play Protect harmful-app appeal and Android Developer Console registratio
 
 ## Next development work
 Real-device new-app discovery, website deployment verification, reliable update/version selection, tablet UI testing, and ongoing catalogue publication health. No production release requested by this documentation change.
+
+## Catalogue descriptions
+Expanded all nine current listings with purpose, functionality and limitations. Readable copy in [APP-DESCRIPTIONS.md](APP-DESCRIPTIONS.md). Catalogue description changes trigger signed publication, not an APK release. Maintain JSON as source of truth; distinguish plans from implemented features and keep private details out. No signer, access, release channel or app status changes.
