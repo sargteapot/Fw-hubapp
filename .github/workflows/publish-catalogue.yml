@@ -1,6 +1,10 @@
 name: Publish verified live FW catalogue
 on:
   workflow_dispatch:
+  workflow_run:
+    workflows: ['Signed FW Hub alpha']
+    types: [completed]
+    branches: [main]
   schedule:
     - cron: '17 * * * *'
   push:
@@ -13,7 +17,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:

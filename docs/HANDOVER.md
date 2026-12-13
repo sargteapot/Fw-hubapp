@@ -15,3 +15,5 @@ Owner reported verified live catalogue but zero successful/seven unavailable dir
 
 ## Activation repair publication checkpoint
 Hub v0.5.1-alpha code 14 signed candidate and publish jobs succeeded (run 49159485717). Published exact APK https://github.com/sargteapot/Fw-hubapp/releases/download/v0.5.1-alpha/FW-Hub-14.apk. Owner reported website update still shows old failure; signed feed readback still listed v0.5.0-alpha code 13 after new APK published. Catalogue refresh requested without another APK build. Verify signed feed includes code 14 and actual installed version in Settings before assessing fix. No new keys or uninstall. GitHub API failure cause remains unconfirmed.
+
+Catalogue publisher now also triggers after successful main-branch Signed FW Hub alpha workflow completion from the same repository, in addition to the hourly schedule and existing metadata triggers. It independently verifies public APKs and does not consume artifacts or code from the triggering run. This addresses the release-to-catalogue delay; future trigger execution still requires verification.
