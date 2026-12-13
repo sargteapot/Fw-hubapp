@@ -1,1 +1,1 @@
-Refresh after verified Hub v0.5.1-alpha publication (run 49159485717)
+Refresh catalogue for owner-approved FW Spend v0.4-alpha; signed release verified in run 49162139110; public opt-in marker on Fw-Spend main.
