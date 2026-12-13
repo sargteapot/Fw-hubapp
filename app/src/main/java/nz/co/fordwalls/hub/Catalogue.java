@@ -156,7 +156,42 @@ final class Catalogue {
         }
     }
     synchronized JSONObject latest(JSONObject app){JSONObject current=null;JSONArray releases=app.optJSONArray("releases");for(int i=0;i<releases.length();i++){JSONObject r=releases.optJSONObject(i);if(channelAllows(r)&&r.optInt("minSdk",26)<=android.os.Build.VERSION.SDK_INT){current=r;break;}}JSONObject direct=directOffers.get(app.optString("packageName"));if(direct!=null&&direct.optInt("minSdk",26)<=android.os.Build.VERSION.SDK_INT&&authorised(app,direct)&&(current==null||direct.optLong("versionCode")>=current.optLong("versionCode")))return direct;return current;}
+    // Routine update discovery uses the authenticated feed, including Hub itself.
+    // GitHub's unauthenticated per-repository API is not a dependency in this mode.
+    synchronized JSONObject signedHubRelease(long installed,int sdk) throws Exception {
+        if(PUBLIC_KEY.isEmpty()||!fresh()||bundled||pinnedFeed)throw new IOException("Signed live catalogue unavailable");
+        JSONArray apps=data.getJSONArray("apps");
+        for(int i=0;i<apps.length();i++){
+            JSONObject a=apps.getJSONObject(i);
+            if(!SelfUpdate.isHub(a))continue;
+            if(!"hub".equals(a.optString("id"))||!("public".equals(a.optString("status"))||"experimental".equals(a.optString("status"))))throw new SecurityException("Hub release not authorised");
+            JSONArray releases=a.getJSONArray("releases");
+            if(releases.length()==0)throw new IOException("Hub release absent from signed catalogue");
+            for(int j=0;j<releases.length();j++){
+                JSONObject r=releases.getJSONObject(j);
+                if(!SelfUpdate.eligible(a,r))throw new SecurityException("Invalid Hub release identity");
+                if(UpdatePolicy.candidate(installed,r.optLong("versionCode"),sdk,r.optInt("minSdk",26),channelAllows(r)))return r;
+            }
+            return null;
+        }
+        throw new IOException("Hub absent from signed catalogue");
+    }
+    synchronized boolean selfAuthorised(JSONObject a,JSONObject r){
+        if(r==null||!channelAllows(r)||!SelfUpdate.eligible(a,r))return false;
+        if(PUBLIC_KEY.isEmpty())return true;
+        if(!fresh()||bundled||pinnedFeed)return false;
+        JSONArray apps=data.optJSONArray("apps");
+        for(int i=0;i<apps.length();i++){
+            JSONObject listed=apps.optJSONObject(i);
+            if(!SelfUpdate.isHub(listed)||!"hub".equals(listed.optString("id")))continue;
+            if(!"public".equals(listed.optString("status"))&&!"experimental".equals(listed.optString("status")))return false;
+            JSONArray releases=listed.optJSONArray("releases");
+            for(int j=0;j<releases.length();j++)if(releases.optJSONObject(j).toString().equals(r.toString()))return true;
+        }
+        return false;
+    }
     void refreshDirect() {
+        if(!UpdatePolicy.needsDirect(PUBLIC_KEY.isEmpty())){directStatus="";return;}
         JSONObject source=PUBLIC_KEY.isEmpty()?baseline:(fresh()?data:null);
         if(source==null)return;
         JSONArray apps=source.optJSONArray("apps");int ok=0,failed=0;
@@ -170,7 +205,7 @@ final class Catalogue {
         directStatus="Direct release checks: "+ok+" successful"+(failed>0?", "+failed+" unavailable":"");
     }
     synchronized boolean fresh(){return trusted&&data.optLong("expiresAt")>System.currentTimeMillis()/1000L;}
-    synchronized String status(){if(fresh())return bundled?"Verified packaged catalogue":pinnedFeed?"Live releases · pinned APK signatures":"Verified signed live catalogue";if(trusted)return "Catalogue expired · installation disabled";return "Staging catalogue · installation disabled";}
+    synchronized String status(){if(fresh())return bundled?"Verified packaged catalogue":pinnedFeed?"Live releases · pinned APK signatures":"Verified signed live catalogue · "+new java.text.SimpleDateFormat("d MMM, HH:mm",java.util.Locale.getDefault()).format(new java.util.Date(data.optLong("sequence")*1000L));if(trusted)return "Catalogue expired · installation disabled";return "Staging catalogue · installation disabled";}
     void refresh() throws Exception {
         if(PUBLIC_KEY.isEmpty()&&baseline==null)throw new IllegalStateException("Staging only — catalogue signing not configured");
         HttpsURLConnection c=(HttpsURLConnection)new URL(PUBLIC_KEY.isEmpty()?PINNED_URL:URL).openConnection();c.setConnectTimeout(12000);c.setReadTimeout(12000);c.setInstanceFollowRedirects(false);

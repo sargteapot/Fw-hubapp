@@ -29,7 +29,7 @@ final class Installer {
         String pkg=app.getString("packageName"),status=app.getString("status"),hash=release.getString("sha256"),pin=release.getString("certificateSha256");long code=release.getLong("versionCode"),size=release.getLong("sizeBytes");
         if(release.optInt("minSdk",26)>Build.VERSION.SDK_INT)throw new SecurityException("This release requires a newer Android version");
         if(!catalogue.channelAllows(release))throw new SecurityException("Release channel not enabled");
-        boolean self=SelfUpdate.isHub(app);boolean authorised=self?SelfUpdate.eligible(app,release):catalogue.authorised(app,release);
+        boolean self=SelfUpdate.isHub(app);boolean authorised=self?catalogue.selfAuthorised(app,release):catalogue.authorised(app,release);
         PackageInfo old=installed(c,pkg);if(self&&(old==null||!SelfUpdate.PIN.equals(cert(old))))throw new SecurityException("Hub signing identity differs");
         if(exportOnly){
             if(self||!authorised||!catalogue.isApprovedIdentity(app)||code<=0||!Trust.hex(hash)||!Trust.hex(pin)||!(status.equals("public")||status.equals("experimental")))throw new SecurityException("Archive not eligible");
@@ -48,7 +48,7 @@ final class Installer {
             if(!received||!hash.equals(Trust.sha256(file)))throw new SecurityException("APK checksum mismatch");
             PackageInfo info=c.getPackageManager().getPackageArchiveInfo(file.getAbsolutePath(),flags());
             if(info==null||!pkg.equals(info.packageName)||version(info)!=code||!release.getString("versionName").equals(info.versionName)||!pin.equals(cert(info))||info.applicationInfo==null||info.applicationInfo.minSdkVersion>Build.VERSION.SDK_INT||(info.applicationInfo.flags&ApplicationInfo.FLAG_DEBUGGABLE)!=0)throw new SecurityException("APK identity rejected");
-            if(!self&&!catalogue.authorised(app,release))throw new SecurityException("Catalogue expired during download");return file;
+            if(self?!catalogue.selfAuthorised(app,release):!catalogue.authorised(app,release))throw new SecurityException("Catalogue expired during download");return file;
         }catch(Exception e){file.delete();throw e;}
     }
 }
