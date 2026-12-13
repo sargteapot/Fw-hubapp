@@ -1,1 +1,1 @@
-Refresh verified public catalogue for Fleet 0.12-alpha and Fuel 0.17-alpha
+Refresh after verified Hub v0.5.1-alpha publication (run 49159485717)
