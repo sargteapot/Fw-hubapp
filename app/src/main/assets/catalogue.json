@@ -89,7 +89,8 @@
       "packageName": "nz.co.fordwalls.stock",
       "status": "experimental",
       "description": "An offline-first vehicle stocktake and yard inventory tool for dealerships, rental fleets, storage yards and transport operators.\n\nScan standard VIN barcodes or windscreen VIN text using the camera, confirm the result, and record vehicles against saved yards and parking zones. Optional GPS records the last sighting. Compare expected inventory against vehicles found, identify missing or unexpected vehicles and zone discrepancies, avoid duplicate counts, search inventory and export CSV reports.\n\nEarly alpha: no mandatory account or cloud service. Test on your device and export important records before relying on it operationally.",
-      "releases": []
+      "releases": [],
+      "iconUrl": "https://raw.githubusercontent.com/sargteapot/Fw-hubapp/41bab90c800fa6eaf630cc71615fa0ebb89865a7/app/src/main/assets/icons/stock.png"
     }
   ]
 }
