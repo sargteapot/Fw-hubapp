@@ -1,1 +1,1 @@
-Refresh catalogue for owner-approved FW Spend v0.4-alpha; signed release verified in run 49162139110; public opt-in marker on Fw-Spend main.
+Refresh verified public catalogue for FW Stock 0.2.1-alpha scanner update; public APK available. Preserve all other app entries and independently verify each release.
