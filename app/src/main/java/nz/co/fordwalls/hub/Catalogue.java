@@ -16,6 +16,8 @@ final class Catalogue {
     static final String PUBLIC_KEY = BuildConfig.CATALOGUE_PUBLIC_KEY;
     static final int MAX = 1024*1024;
     final Context context;
+    final android.content.SharedPreferences checkPreferences;
+    volatile long lastSuccessfulCheck;
     final AtomicFile cache,pinnedCache;
     JSONObject baseline; boolean pinnedFeed=false;
     final Map<String,JSONObject> directOffers=new HashMap<>();
@@ -29,7 +31,7 @@ final class Catalogue {
     volatile JSONObject data;
     volatile boolean trusted=false, bundled=false;
     Catalogue(Context c) throws Exception {
-        context=c; cache=new AtomicFile(new File(c.getFilesDir(),"catalogue-signed.json")); pinnedCache=new AtomicFile(new File(c.getFilesDir(),"catalogue-pinned.json"));
+        context=c; checkPreferences=c.getSharedPreferences("catalogue-checks",Context.MODE_PRIVATE); lastSuccessfulCheck=checkPreferences.getLong("lastSuccessfulCheck",0L); cache=new AtomicFile(new File(c.getFilesDir(),"catalogue-signed.json")); pinnedCache=new AtomicFile(new File(c.getFilesDir(),"catalogue-pinned.json"));
         try(InputStream in=c.getAssets().open("catalogue.json")) {data=new JSONObject(new String(read(in,MAX),StandardCharsets.UTF_8)); validate(data);}
         // Permanent APK signing authenticates this release-only CI-verified bootstrap.
         if(BuildConfig.VERIFIED_BOOTSTRAP &&
@@ -205,10 +207,15 @@ final class Catalogue {
         directStatus="Direct release checks: "+ok+" successful"+(failed>0?", "+failed+" unavailable":"");
     }
     synchronized boolean fresh(){return trusted&&data.optLong("expiresAt")>System.currentTimeMillis()/1000L;}
-    synchronized String status(){if(fresh())return bundled?"Verified packaged catalogue":pinnedFeed?"Live releases · pinned APK signatures":"Verified signed live catalogue · "+new java.text.SimpleDateFormat("d MMM, HH:mm",java.util.Locale.getDefault()).format(new java.util.Date(data.optLong("sequence")*1000L));if(trusted)return "Catalogue expired · installation disabled";return "Staging catalogue · installation disabled";}
+    synchronized String status(){
+        String trust=fresh()?(bundled?"Verified packaged catalogue":pinnedFeed?"Live releases · pinned APK signatures":"Verified signed live catalogue"):(trusted?"Catalogue expired · installation disabled":"Staging catalogue · installation disabled");
+        long sequence=trusted?data.optLong("sequence"):0;
+        String published=bundled?"Packaged catalogue generated":"Catalogue updated";
+        return trust+"\n"+published+": "+CatalogueTimes.format(CatalogueTimes.publishedMillis(sequence))+"\nLast checked: "+CatalogueTimes.format(lastSuccessfulCheck);
+    }
     void refresh() throws Exception {
         if(PUBLIC_KEY.isEmpty()&&baseline==null)throw new IllegalStateException("Staging only — catalogue signing not configured");
         HttpsURLConnection c=(HttpsURLConnection)new URL(PUBLIC_KEY.isEmpty()?PINNED_URL:URL).openConnection();c.setConnectTimeout(12000);c.setReadTimeout(12000);c.setInstanceFollowRedirects(false);
-        try{c.setUseCaches(false);c.setRequestProperty("Cache-Control","no-cache");if(c.getResponseCode()!=200)throw new IOException("Catalogue unavailable");try(InputStream in=c.getInputStream()){byte[] bytes=read(in,MAX);if(PUBLIC_KEY.isEmpty())acceptPinned(bytes,true);else accept(bytes,true);}}finally{c.disconnect();}
+        try{c.setUseCaches(false);c.setRequestProperty("Cache-Control","no-cache");if(c.getResponseCode()!=200)throw new IOException("Catalogue unavailable");try(InputStream in=c.getInputStream()){byte[] bytes=read(in,MAX);if(PUBLIC_KEY.isEmpty())acceptPinned(bytes,true);else accept(bytes,true);lastSuccessfulCheck=System.currentTimeMillis();checkPreferences.edit().putLong("lastSuccessfulCheck",lastSuccessfulCheck).apply();}}finally{c.disconnect();}
     }
 }
