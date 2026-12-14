@@ -1,1 +1,1 @@
-2026-12-14: refresh verified live catalogue following first public FW Counter alpha, v0.1.2-alpha, FW-Counter-3.apk; existing signed discovery and verification policy applies.
+Refresh verified public catalogue following FW Counter v0.1.3-alpha (code 4); discover only independently verified public releases. Preserve all approved identities and signing gates.
