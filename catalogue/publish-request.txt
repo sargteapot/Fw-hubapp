@@ -1,1 +1,1 @@
-Refresh verified public catalogue following FW Counter v0.1.3-alpha (code 4); discover only independently verified public releases. Preserve all approved identities and signing gates.
+Refresh verified live catalogue for FW Counter build 6 and official approved artwork. Discover only independently verified public releases and preserve all signing and trust gates.
