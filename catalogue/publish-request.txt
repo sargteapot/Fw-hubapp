@@ -1,1 +1,1 @@
-Refresh verified public catalogue for FW Spend v0.8-alpha (code 8) and FW Fuel v0.26-alpha (code 26), including any other independently verified new public releases. Preserve approved app identities, signing keys and verification gates.
+2026-12-14: refresh verified live catalogue following first public FW Counter alpha, v0.1.2-alpha, FW-Counter-3.apk; existing signed discovery and verification policy applies.
