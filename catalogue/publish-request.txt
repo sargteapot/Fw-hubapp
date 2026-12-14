@@ -1,1 +1,1 @@
-Refresh verified live catalogue for FW Counter build 6 and official approved artwork. Discover only independently verified public releases and preserve all signing and trust gates.
+Refresh independently verified catalogue after publication of FW Counter build 12 (v0.1.11-alpha). Preserve signing and APK verification gates.
