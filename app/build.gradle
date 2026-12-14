@@ -13,8 +13,8 @@ android {
         applicationId 'nz.co.fordwalls.hub'
         minSdk 26
         targetSdk 36
-        versionCode 16
-        versionName '0.5.3-alpha'
+        versionCode 17
+        versionName '0.5.4-alpha'
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     buildTypes { release {

@@ -26,6 +26,11 @@ def marker(repo):
     if doc.get("encoding")!="base64" or doc.get("size",0)>12000:return None
     return json.loads(base64.b64decode(doc["content"]))
 
+def categories(value):
+    if not isinstance(value,list) or len(value)>12:return ["other"]
+    result=list(dict.fromkeys(t for t in value if isinstance(t,str) and re.fullmatch(r"[a-z][a-z0-9-]{0,29}",t) and t!="all"))
+    return result or ["other"]
+
 def validate_marker(m,repo):
     if not isinstance(m,dict) or m.get("schema")!=1 or m.get("publish") is not True:return None
     if repo.lower() in FORBIDDEN or not repo.lower().startswith("fw-"):return None
@@ -36,7 +41,7 @@ def validate_marker(m,repo):
     if not isinstance(m.get("description"),str) or not 0<len(m["description"])<=1000:return None
     icon=m.get("iconPath","")
     if not isinstance(icon,str) or not ICON.fullmatch(icon):return None
-    return {k:m[k] for k in ("id","name","packageName","status","description","certificateSha256","iconPath")}
+    return dict({k:m[k] for k in ("id","name","packageName","status","description","certificateSha256","iconPath")},categories=categories(m.get("categories")))
 
 def verified_release(repo,app,pin,r,asset,tools,folder,baseline=None):
     tag=r.get("tag_name","");name=asset.get("name","")
@@ -140,6 +145,8 @@ def main():
     reg=json.loads((ROOT/"catalogue/registry.json").read_text())
     if reg["owner"]!=OWNER:raise ValueError("owner mismatch")
     apps={a["id"]:a for a in seed["apps"]}
+    overrides=json.loads((ROOT/"catalogue/discovered-categories.json").read_text())
+    for app in apps.values():app["categories"]=categories(app.get("categories"))
     existing={r["id"]:r for r in reg["apps"]}
     existing["hub"]={"id":"hub","repo":"Fw-hubapp","certificateSha256":HUB_PIN,"versionCode":1}
     apps["hub"]["iconUrl"]="https://raw.githubusercontent.com/sargteapot/Fw-hubapp/477c8e22388803f4ea47001782a5f08c6fc066e9/app/src/main/assets/icons/hub.webp"
@@ -165,6 +172,7 @@ def main():
             icon=api(f"/repos/{OWNER}/{repo}/contents/{m['iconPath']}?ref={revision}",2*1024*1024)
             if icon.get("type")!="file" or not 0<icon.get("size",0)<=1024*1024:raise ValueError("invalid icon")
             app={k:m[k] for k in ("id","name","packageName","status","description")}
+            app["categories"]=categories(overrides.get(id,m.get("categories")))
             app["iconUrl"]=f"https://raw.githubusercontent.com/{OWNER}/{repo}/{revision}/{m['iconPath']}"
             app["releases"]=scan(repo,app,m["certificateSha256"],args.build_tools,folder)
             if app["releases"]:apps[id]=app;print("Discovered",id,flush=True)

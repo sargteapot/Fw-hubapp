@@ -1,5 +1,5 @@
 import unittest
-from discover_catalogue import validate_marker, eligible_assets
+from discover_catalogue import validate_marker, eligible_assets, categories
 class Discovery(unittest.TestCase):
     def test_opt_in(self):
         m=dict(schema=1,publish=True,id="example",name="FW Example",packageName="nz.co.fordwalls.example",status="experimental",description="Example",certificateSha256="a"*64,iconPath="art/icon.png")
@@ -9,6 +9,11 @@ class Discovery(unittest.TestCase):
         for repo in ("transport","Fw-Dispatch","Fw-hubapp","Fw-downloadable","Unrelated"):
             self.assertIsNone(validate_marker(m,repo))
         self.assertIsNone(validate_marker(None,"Fw-Example"))
+    def test_categories(self):
+        self.assertEqual(categories(["work","trackers","work"]),["work","trackers"])
+        self.assertEqual(categories(None),["other"])
+        self.assertEqual(categories(["all","Bad","<script>",7]),["other"])
+        self.assertEqual(categories(["fun","new-tools"]),["fun","new-tools"])
     def test_shared_isolation(self):
         app={"id":"fleet","packageName":"nz.co.fordwalls.fwfleet","status":"experimental"}
         baseline=dict(id="fleet",repo="Fw-downloadable",tag="fleet-v0.7-alpha",asset="FW-Fleet-7.apk",versionCode=7,versionName="0.7-alpha")

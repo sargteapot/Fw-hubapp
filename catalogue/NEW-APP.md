@@ -24,3 +24,6 @@ Discovery preflight is read-only. The live signed publication workflow and consu
 
 ## Activated workflow
 The signed publisher is activated. Public owner-controlled FW repositories with a valid marker and verified APKs are discovered on the hourly scan; for private source with explicitly public binary distribution, add an approved per-app registry entry and catalogue metadata in this repository, not a Hub release request. Registry changes trigger signed publication immediately. Hub 0.5.0-alpha and newer consume the signed feed. Do not publish restricted apps or private source. No Hub rebuild is needed for catalogue-only changes.
+
+## Search categories
+Set optional `"categories": ["work", "trackers"]` in a new public app's fw-app.json, or in the catalogue seed entry for a registered app. Multiple tags are supported. Use lower-case labels such as trackers, work, fun, vehicles, finance and utilities; new lower-case hyphenated tags automatically create sections. Maximum 12 tags, each up to 30 characters. Missing/invalid tags fall back to Other; All is reserved. Existing discovered Counter and Spend have explicit presentation-only overrides in catalogue/discovered-categories.json. Category changes trigger signed publication, not APK updates. Tags do not grant access or change release eligibility.
