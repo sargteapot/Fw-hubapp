@@ -215,7 +215,9 @@ final class Catalogue {
     }
     void refresh() throws Exception {
         if(PUBLIC_KEY.isEmpty()&&baseline==null)throw new IllegalStateException("Staging only — catalogue signing not configured");
-        HttpsURLConnection c=(HttpsURLConnection)new URL(PUBLIC_KEY.isEmpty()?PINNED_URL:URL).openConnection();c.setConnectTimeout(12000);c.setReadTimeout(12000);c.setInstanceFollowRedirects(false);
-        try{c.setUseCaches(false);c.setRequestProperty("Cache-Control","no-cache");if(c.getResponseCode()!=200)throw new IOException("Catalogue unavailable");try(InputStream in=c.getInputStream()){byte[] bytes=read(in,MAX);if(PUBLIC_KEY.isEmpty())acceptPinned(bytes,true);else accept(bytes,true);lastSuccessfulCheck=System.currentTimeMillis();checkPreferences.edit().putLong("lastSuccessfulCheck",lastSuccessfulCheck).apply();}}finally{c.disconnect();}
+        String endpoint=PUBLIC_KEY.isEmpty()?PINNED_URL:URL;
+        // A unique query avoids stale shared/CDN cache entries while retaining the fixed trusted host and path.
+        HttpsURLConnection c=(HttpsURLConnection)new URL(endpoint+(endpoint.contains("?")?"&":"?")+"fw_check="+System.currentTimeMillis()).openConnection();c.setConnectTimeout(12000);c.setReadTimeout(12000);c.setInstanceFollowRedirects(false);
+        try{c.setUseCaches(false);c.setRequestProperty("Cache-Control","no-cache, no-store, max-age=0");c.setRequestProperty("Pragma","no-cache");if(c.getResponseCode()!=200)throw new IOException("Catalogue unavailable");try(InputStream in=c.getInputStream()){byte[] bytes=read(in,MAX);if(PUBLIC_KEY.isEmpty())acceptPinned(bytes,true);else accept(bytes,true);lastSuccessfulCheck=System.currentTimeMillis();checkPreferences.edit().putLong("lastSuccessfulCheck",lastSuccessfulCheck).apply();}}finally{c.disconnect();}
     }
 }
