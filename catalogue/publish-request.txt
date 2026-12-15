@@ -1,1 +1,1 @@
-Refresh verified catalogue after successful FW Speedometer v0.33-alpha signed release (run 49612479425).
+Refresh catalogue after verified FW Speedometer v0.34-alpha release (run 49623283136).
