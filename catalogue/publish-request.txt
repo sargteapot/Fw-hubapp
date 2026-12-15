@@ -1,1 +1,1 @@
-Refresh catalogue after verified FW Speedometer v0.34-alpha release (run 49623283136).
+On-demand refresh requested for the verified live FW catalogue (2026-12-15T20:24:48.180Z).
