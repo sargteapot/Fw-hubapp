@@ -1,1 +1,1 @@
-Refresh independently verified catalogue after publication of FW Counter build 12 (v0.1.11-alpha). Preserve signing and APK verification gates.
+Refresh verified catalogue after successful FW Speedometer v0.33-alpha signed release (run 49612479425).
