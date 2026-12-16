@@ -1,4 +1,12 @@
-# FW Hub — current handover (2026-12-12)
+# FW Hub · December maintenance
+
+The live signed catalogue now refreshes after successful pinned-index checks, in addition to the existing release request, scheduled run and Hub build triggers. The public read-back step verifies that the signed object served from `catalogue-live` matches the one just published. A pinned-index success alone does not confirm distribution. Check the [publisher](https://github.com/sargteapot/Fw-hubapp/actions/workflows/publish-catalogue.yml) and its summary.
+
+The [verified publication](https://github.com/sargteapot/Fw-hubapp/actions/runs/49773805183) included the new Fuel, Fleet, Spend and Stock builds with Speedometer build forty. Driver remains restricted. The [Apps site](https://apps.fordwalls.co.nz/) now identifies its data source, shows separate stable and preview choices, and restricts release history to the selected app. Keep the key placeholder in the Hub template. The deployed website keeps the approved key and verifies its own backup. No Hub APK update or key rotation was needed.
+
+## Earlier notes
+
+## FW Hub — earlier handover (2026-12-12)
 This supersedes older staging notes. Public source: sargteapot/Fw-hubapp. Latest verified signed release v0.5.0-alpha, code 13, run 48800437975. Live catalogue activated with owner's separate signing key; published at https://raw.githubusercontent.com/sargteapot/Fw-hubapp/catalogue-live/catalogue-signed.json. Hourly publishing plus registry-change triggers. Website source switched to same verified feed in Fw-Apps commit 82931152ae761be4f2c153c66ca6797dcbbe4524; live deployment and new-app discovery on device remain unconfirmed. Future approved app enrolment is catalogue-only, not a Hub APK rebuild. Keep restricted applications and private source protected. Hub updates itself last. Preserve both signing keys; no further secret setup needed. Secure off-device backup of catalogue key not confirmed.
 
 ## Deferred by owner — do not action until explicitly requested

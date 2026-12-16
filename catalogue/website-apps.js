@@ -39,8 +39,86 @@ function filters(target,ordered,cards){
  for(const t of sections(ordered)){const b=el('button','category-chip',categoryLabel(t));b.type='button';b.addEventListener('click',()=>{selected=t;apply();});strip.append(b);buttons.set(t,b);}
  input.addEventListener('input',apply);clear.addEventListener('click',()=>{input.value='';apply();input.focus();});searchRow.append(input,clear);panel.append(searchRow,strip,summary);target.before(panel);target.after(empty);apply();
 }
-function render(data){const target=document.getElementById('apps'),shelf=document.getElementById('shelf');target.replaceChildren();if(shelf)shelf.replaceChildren();const ordered=[...data.apps].sort((a,b)=>Number(b.id==='hub')-Number(a.id==='hub'));const cards=[];for(const a of ordered){if(shelf)shelf.append(icon(a));const card=el('article','app'),head=el('div','app-heading'),info=el('div','app-info'),buttons=el('div','buttons'),r=a.releases[0];const label=a.status==='restricted'?'Restricted access':a.status==='discontinued'?'Discontinued':a.status==='experimental'?'Alpha release':'Public release';info.append(el('div','eyebrow',a.status==='restricted'?'Access by arrangement':'Android applications'),el('h3','',a.name),el('div','meta status '+(a.status==='public'?'stable':'preview'),label+(r?' · '+r.versionName:'')));head.append(icon(a),info);card.append(head,el('p','app-categories',tags(a).map(categoryLabel).join(' · ')),el('p','description',a.description));if(r){buttons.append(link(a.status==='experimental'?'Download alpha':'Download APK',r.apkUrl));const u=new URL(r.apkUrl);const repo=u.pathname.split('/')[2];buttons.append(link('Release history','https://github.com/sargteapot/'+repo+'/releases',true));card.append(el('p','release-note',a.status==='experimental'?'Early development — back up before updating.':'Verified signed Android release.'));}else if(a.status==='restricted'){buttons.append(link('Access information','#dispatch-enquiries',true));}else{buttons.append(el('span','unavailable','No verified APK available'));}card.append(buttons);target.append(card);cards.push(card);}filters(target,ordered,cards);}
-async function start(){const target=document.getElementById('apps');if(!target)return;let cached=null,prior=null;try{cached=JSON.parse(localStorage.getItem('fw-verified-catalogue')||'null');if(cached)prior=await verify(cached);}catch{}
- try{const response=await fetch(FEED,{cache:'no-store',signal:AbortSignal.timeout(12000)});if(!response.ok)throw Error('Catalogue unavailable');const raw=await response.text();if(raw.length>1024*1024)throw Error('Catalogue too large');const envelope=JSON.parse(raw),data=await verify(envelope);if(prior&&(data.sequence<prior.sequence||data.sequence===prior.sequence&&envelope.payload!==cached.payload))throw Error('Catalogue rollback');try{localStorage.setItem('fw-verified-catalogue',JSON.stringify(envelope));}catch{}render(data);}catch{if(prior)render(prior);else target.replaceChildren(el('p','release-note','The verified app catalogue is temporarily unavailable. Please check again later.'));}}
-if(typeof module!=='undefined'&&module.exports)module.exports={derToRaw,validate,verify,apkAllowed,iconAllowed,tags,sections,matches};else start();
+function stable(r){return r.prerelease===false&&/^\d+(?:\.\d+){1,3}$/.test(r.versionName);}
+function choices(releases){
+ const latest=releases[0],production=releases.find(stable);
+ return {production,preview:latest&&!stable(latest)?latest:null};
+}
+function render(data,source){
+ const target=document.getElementById('apps'),shelf=document.getElementById('shelf');
+ target.replaceChildren();if(shelf)shelf.replaceChildren();
+ const ordered=[...data.apps].sort((a,b)=>Number(b.id==='hub')-Number(a.id==='hub')),cards=[];
+ const now=Math.floor(Date.now()/1000);
+ const saved=source!=='Live',late=now-data.sequence>30*60,nearExpiry=data.expiresAt-now<48*3600;
+ const when=stamp=>new Date(stamp*1000).toLocaleString('en-NZ',{dateStyle:'medium',timeStyle:'short',timeZone:'Pacific/Auckland'})+' NZ time';
+ const notice=el('p','catalogue-status'+(saved||late||nearExpiry?' attention':''),
+   source+' signed catalogue · Updated '+when(data.sequence)+'.'+
+   (saved?' The live feed could not be confirmed.':late?' New releases may still be processing.':'')+
+   (nearExpiry?' This copy expires '+when(data.expiresAt)+'.':''));
+ notice.setAttribute('role','status');target.before(notice);
+ for(const a of ordered){
+  if(shelf)shelf.append(icon(a));
+  const card=el('article','app'),head=el('div','app-heading'),info=el('div','app-info'),buttons=el('div','buttons');
+  const {production,preview}=choices(a.releases),current=production||preview;
+  const label=a.status==='restricted'?'Restricted access':a.status==='discontinued'?'Discontinued':
+   production&&preview?'Stable and preview':production?'Stable release':preview?'Preview release':'In development';
+  info.append(el('div','eyebrow',a.status==='restricted'?'Access by arrangement':'Android applications'),el('h3','',a.name),
+   el('div','meta status '+(production?'stable':'preview'),label));
+  head.append(icon(a),info);
+  card.append(head,el('p','app-categories',tags(a).map(categoryLabel).join(' · ')),el('p','description',a.description));
+  if(current){
+   if(production)buttons.append(link('Download stable · '+production.versionName,production.apkUrl));
+   if(preview)buttons.append(link('Download preview · '+preview.versionName,preview.apkUrl,!!production));
+   card.append(el('p','release-note',preview?'Back up before trying a preview.':'Verified signed Android release.'));
+  }else if(a.status==='restricted'){
+   card.append(el('p','release-note','Ask your dispatcher for an FW Driver account and the approved installation link.'));
+   buttons.append(link('Dispatch enquiries','#dispatch-enquiries',true));
+  }else buttons.append(el('span','unavailable','No verified APK available'));
+  card.append(buttons);
+  if(a.releases.length>1){
+   const history=el('details','history');
+   history.append(el('summary','','Release history · '+a.name),el('p','release-note','Verified builds for this app. Back up first. Android may block an older build.'));
+   for(const r of a.releases){
+    history.append(link((stable(r)?'Stable':'Preview')+' '+r.versionName+' · build '+r.versionCode,r.apkUrl,true));
+    history.lastElementChild.className='history-link';
+   }
+   card.append(history);
+  }
+  target.append(card);cards.push(card);
+ }
+ filters(target,ordered,cards);
+}
+async function readFeed(url,source,timeout){
+ const response=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(timeout)});
+ if(!response.ok)throw Error('Catalogue unavailable');
+ const raw=await response.text();
+ if(raw.length>1024*1024)throw Error('Catalogue too large');
+ const envelope=JSON.parse(raw);
+ return {envelope,data:await verify(envelope),source};
+}
+function newer(old,candidate){
+ if(!old)return candidate;
+ if(!candidate||candidate.data.sequence<old.data.sequence)return old;
+ if(candidate.data.sequence===old.data.sequence&&candidate.envelope.payload!==old.envelope.payload)return old;
+ if(candidate.data.sequence===old.data.sequence&&old.source==='Live')return old;
+ return candidate;
+}
+async function start(){
+ const target=document.getElementById('apps');if(!target)return;
+ const key='fw-verified-catalogue';
+ let prior=null;
+ try{
+  const envelope=JSON.parse(localStorage.getItem(key)||'null');
+  if(envelope)prior={envelope,data:await verify(envelope),source:'Saved'};
+ }catch{}
+ const live=readFeed(FEED,'Live',12000).catch(()=>null);
+ const local=readFeed('catalogue-snapshot.json','Backup',8000).catch(()=>null);
+ const best=newer(newer(prior,await local),await live);
+ if(!best||best.data.expiresAt<=Date.now()/1000){
+  target.replaceChildren(el('p','release-note','The verified app catalogue is temporarily unavailable. Please check again later.'));return;
+ }
+ try{localStorage.setItem(key,JSON.stringify(best.envelope));}catch{}
+ render(best.data,best.source);
+}
+if(typeof module!=='undefined'&&module.exports)module.exports={derToRaw,validate,verify,apkAllowed,iconAllowed,tags,sections,matches,choices,newer};else start();
 })();
