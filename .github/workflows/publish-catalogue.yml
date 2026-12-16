@@ -2,7 +2,7 @@ name: Publish verified live FW catalogue
 on:
   workflow_dispatch:
   workflow_run:
-    workflows: ['Signed FW Hub alpha']
+    workflows: ['Signed FW Hub alpha', 'Publish checked releases for pinned Hub apps']
     types: [completed]
     branches: [main]
   schedule:
@@ -10,7 +10,7 @@ on:
     - cron: '7,22,37,52 * * * *'
   push:
     branches: [main]
-    paths: ['catalogue/public-key.der.b64','catalogue/publish-request.txt','catalogue/registry.json','catalogue/discovered-categories.json','app/src/main/assets/catalogue.json','tools/discover_catalogue.py','tools/verify_catalogue.py','.github/workflows/publish-catalogue.yml']
+    paths: ['catalogue/public-key.der.b64','catalogue/publish-request.txt','catalogue/registry.json','catalogue/discovered-categories.json','app/src/main/assets/catalogue.json','tools/discover_catalogue.py','tools/verify_catalogue.py','tools/verify_live.py','tools/test_live.py','.github/workflows/publish-catalogue.yml']
 permissions:
   contents: read
 concurrency:
@@ -32,7 +32,7 @@ jobs:
       - uses: android-actions/setup-android@v4
         with:
           packages: 'platform-tools build-tools;35.0.0'
-      - run: python3 tools/test_catalogue.py && python3 tools/test_discovery.py
+      - run: python3 tools/test_catalogue.py && python3 tools/test_discovery.py && python3 tools/test_live.py
       - env:
           FW_CATALOGUE_API_TOKEN: ${{ github.token }}
         run: python3 tools/discover_catalogue.py --build-tools "$ANDROID_HOME/build-tools/35.0.0" --output staging/live-catalogue.json
@@ -43,7 +43,7 @@ jobs:
   sign-and-publish:
     needs: verify
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       contents: write
     steps:
@@ -82,3 +82,5 @@ jobs:
           git -C "$RUNNER_TEMP/live" add catalogue-signed.json
           git -C "$RUNNER_TEMP/live" commit -m "Publish checked FW catalogue"
           git -C "$RUNNER_TEMP/live" push origin HEAD:refs/heads/catalogue-live
+      - name: Confirm the public URL serves the signed artifact
+        run: python3 tools/verify_live.py "$RUNNER_TEMP/catalogue-signed.json"
