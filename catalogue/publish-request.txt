@@ -1,2 +1,2 @@
-Refresh requested for verified FW Chance build 6 — 18 December 2026 NZDT
-Source: 3df231e7176fc5d165d0beb86edde7a4cfe47862
+Refresh requested for verified FW Chance build 7 — 18 December 2026 NZDT
+Source: 7c1af993e8c47806829c9519b0c5e448b92f6ca9
