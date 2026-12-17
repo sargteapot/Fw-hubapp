@@ -1,1 +1,2 @@
-On-demand refresh requested for the verified live FW catalogue (2026-12-15T20:24:48.180Z).
+Refresh requested for verified FW Chance build 5 — 18 December 2026 NZDT
+Source: d5d16f26042262ab7db7739cf3e0f22ee1796048
