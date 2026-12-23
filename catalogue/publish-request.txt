@@ -1,4 +1,4 @@
-Refresh requested for verified FW Satisfy build 6 — 23 December 2026 NZDT
-Release: v0.1.5-alpha
-Source: 7badc263347c4b2480521c90aa810d2193dc0f57
-Catalogue metadata: 5b076c75a854dfcd9869a67862a168d60e180d0b
+Refresh requested for verified FW Satisfy build 7 — 23 December 2026 NZDT
+Release: v0.1.6-alpha
+Source: 72ca934df98667cac2ce681707dbe91cd27061cc
+Clean Sweep completion now checks the actual cleared pixels.
