@@ -1,2 +1,4 @@
-Refresh requested for verified FW Chance build 21 — 19 December 2026 NZDT
-Source: 71ace0af8d3c9bcff151ef1fecc513fc00569e30
+Refresh requested for verified FW Satisfy build 6 — 23 December 2026 NZDT
+Release: v0.1.5-alpha
+Source: 7badc263347c4b2480521c90aa810d2193dc0f57
+Catalogue metadata: 5b076c75a854dfcd9869a67862a168d60e180d0b
