@@ -1,4 +1,4 @@
-Refresh requested for verified FW Satisfy build 8 — 23 December 2026 NZDT
-Release: v0.1.7-alpha
-Source: 45508eb62b4ca8c9356f45c9188f26ce0d173e92
-Original Clean Sweep completion threshold restored with no automatic wipe.
+Refresh requested for verified FW Speedometer build 45 — 26 December 2026 NZDT
+Release: v0.45-alpha
+Source: 7c643dd642819fb8817ca0ff0ab9d2dd80411e96
+Signed release workflow 51862960742 succeeded; highway speed-limit lookup improvements.
