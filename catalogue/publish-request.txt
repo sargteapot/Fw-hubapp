@@ -1,4 +1,4 @@
-Refresh requested for verified FW Speedometer build 48 — 29 December 2026 NZDT
-Release: v0.48-alpha
-Source: 3832238dc2ff4c2af7757d0aaa7a4a367306ec4a
-Signed release workflow 52317146312 succeeded; dedicated FLOAT launcher widget and independent saved tap-through transparency.
+Refresh requested for verified FW Speedometer build 49 — 29 December 2026 NZDT
+Release: v0.49-alpha
+Source: 847ed91cb5316b34f5c715d09c53a1bf2c71b507
+Signed release workflow 52338933930 succeeded; rural highway map prefetch, current matching independent of previews, improved narrow corridor warnings.
