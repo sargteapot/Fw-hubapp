@@ -1,4 +1,4 @@
-Refresh requested for verified FW Speedometer build 47 — 27 December 2026 NZDT
-Release: v0.47-alpha
-Source: 9a86519d20cbcff55233c210de3603f5d325a035
-Signed release workflow 52007036503 succeeded; user-controlled Android overlay warning settings shortcut.
+Refresh requested for verified FW Speedometer build 48 — 29 December 2026 NZDT
+Release: v0.48-alpha
+Source: 3832238dc2ff4c2af7757d0aaa7a4a367306ec4a
+Signed release workflow 52317146312 succeeded; dedicated FLOAT launcher widget and independent saved tap-through transparency.
