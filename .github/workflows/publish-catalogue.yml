@@ -6,8 +6,8 @@ on:
     types: [completed]
     branches: [main]
   schedule:
-    # Staggered, off-hour refreshes; GitHub scheduled runs can be delayed.
-    - cron: '7,22,37,52 * * * *'
+    # Twice-weekly expiry safety refresh, before the website's daily backup.
+    - cron: '17 12 * * 1,4'
   push:
     branches: [main]
     paths: ['catalogue/public-key.der.b64','catalogue/publish-request.txt','catalogue/registry.json','catalogue/discovered-categories.json','app/src/main/assets/catalogue.json','tools/discover_catalogue.py','tools/verify_catalogue.py','tools/verify_live.py','tools/test_live.py','.github/workflows/publish-catalogue.yml']
@@ -40,6 +40,7 @@ jobs:
         with:
           name: checked-catalogue
           path: staging/live-catalogue.json
+          retention-days: 1
   sign-and-publish:
     needs: verify
     runs-on: ubuntu-latest
