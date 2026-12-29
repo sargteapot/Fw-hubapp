@@ -1,6 +1,6 @@
-Refresh requested for verified FW Chance build twenty-three — twenty-nine December twenty twenty-six NZDT
-Release: v0.1.22-alpha
-Source: fd8151fe21001a1d482f0c1ece9c235291469dbd
-Signed workflow 52447964316 passed tests, lint, build, original signing identity and publication.
-APK independently verified: SHA-256 296448ecf300610931e32b318dce0127b41950c73071a3aa632f04b8312a8da3; original signing certificate matches.
-Per-option fixed/random wait timers, optional hidden countdowns and persisted wait-before-respin wheel sequences.
+Refresh requested for verified FW Chance build twenty-four — twenty-nine December twenty twenty-six NZDT
+Release: v0.1.23-alpha
+Source: c8bad354253976a31ff900bb1b9374bfa720ff6c
+Signed workflow 52451700389 passed tests, lint, build, original signing identity and publication.
+APK independently verified: SHA-256 158a4b57c374b9db079b015f55a53333aa2d788f0e452641fdc8e0a39b9549e9; permanent certificate matches.
+Wait (X) min uses the actual timer draw, with matching whole-unit sampling, hidden-value privacy and saved result labels.
