@@ -1,4 +1,6 @@
-Refresh requested for verified FW Speedometer build 49 — 29 December 2026 NZDT
-Release: v0.49-alpha
-Source: 847ed91cb5316b34f5c715d09c53a1bf2c71b507
-Signed release workflow 52338933930 succeeded; rural highway map prefetch, current matching independent of previews, improved narrow corridor warnings.
+Refresh requested for verified FW Chance build twenty-two — twenty-nine December twenty twenty-six NZDT
+Release: v0.1.21-alpha
+Source: 8538e49ccf040bec0b23daa98cf5170b1c22fe86
+Signed release workflow 52443952994 passed tests, lint, build, original signing identity and publication.
+APK independently verified: SHA-256 61214d200e52b86eacf37d2ddd5f58252d29c1a66914212f29db549aa8c57ef0; permanent signer matches.
+Add/Edit option checkbox supports fixed or random extra respins, retaining labels/weights and keeping consecutive sequences on the current wheel until remaining spins finish.
