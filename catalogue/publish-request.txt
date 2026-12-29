@@ -4,3 +4,10 @@ Source: aab9334bf9eb7746cdfe1465247fdaff18b165dc
 Signed workflow 52540204709 passed tests, lint, build, permanent signing identity and publication.
 Public APK independently verified: SHA-256 4b33fff2b7609b4b84a940f320ed17369c3d1194bf919877a86f9c1e36e07621; original signing certificate matches.
 Fixes widget-only in-app add flow: labelled native shortcut pin route when supported, manual widget destination/name handoff, clearer add actions and keyboard handling.
+
+Refresh requested for FW Read Aloud Hub discovery, 2026-12-30 NZDT.
+Repository: sargteapot/Fw-readaloud
+Package: nz.co.fordwalls.readaloud
+Public signed release: v0.1.4-alpha, versionCode 5, asset FW-ReadAloud-5.apk.
+Permanent certificate SHA-256: d2c1db7aa6e8a508236f1c028298c72f403aafa30ac5a5072b564cf524387de5
+Run the existing discovery and independent APK verification, then publish the signed catalogue with this app included.
