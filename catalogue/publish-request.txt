@@ -1,6 +1,6 @@
-Refresh requested for verified FW Chance build twenty-four — twenty-nine December twenty twenty-six NZDT
-Release: v0.1.23-alpha
-Source: c8bad354253976a31ff900bb1b9374bfa720ff6c
-Signed workflow 52451700389 passed tests, lint, build, original signing identity and publication.
-APK independently verified: SHA-256 158a4b57c374b9db079b015f55a53333aa2d788f0e452641fdc8e0a39b9549e9; permanent certificate matches.
-Wait (X) min uses the actual timer draw, with matching whole-unit sampling, hidden-value privacy and saved result labels.
+Refresh requested for verified FW Chance build twenty-five — twenty-nine December twenty twenty-six NZDT
+Release: v0.1.24-alpha
+Source: 768afe7b97c8766e54ee7063eec193064dabea62
+Signed workflow 52454216297 passed tests, lint, build, original signing identity and publication.
+APK independently verified: SHA-256 6a910365d3bcf398f2181830626085190d74b08f46e47d04602ea9496ea69563; permanent certificate matches.
+Packaged widget provider, configure activity, optimized widget resources and navigation code verified. Configurable home-screen widgets for tools, saved wheels, dice presets, timers and sequences; includes the actual timer-value (X) label feature.
